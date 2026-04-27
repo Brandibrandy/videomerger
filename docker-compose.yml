@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  videomerger:
+    build: .
+    container_name: videomerger-app
+    ports:
+      - "8080:8080"
+    environment:
+      - JAVA_OPTS=-Xms1024m -Xmx2048m -Dfile.encoding=UTF-8
+      - FFMPEG_PATH=/usr/bin/ffmpeg
+    volumes:
+      - videomerger-data:/data/videomerger
+      - videomerger-logs:/usr/local/tomcat/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    networks:
+      - videomerger-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  videomerger-data:
+    driver: local
+  videomerger-logs:
+    driver: local
+
+networks:
+  videomerger-network:
+    driver: bridge
