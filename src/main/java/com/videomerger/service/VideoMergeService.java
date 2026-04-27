@@ -80,6 +80,42 @@ public class VideoMergeService {
         return mergeRequest.getMergeId();
     }
     
+    // NEW METHOD: Start merge with custom order (for drag-and-drop reordering)
+    public String startMergeWithOrder(String sessionId, List<VideoFile> orderedVideos, String outputFileName, MergeCallback callback) {
+        if (orderedVideos == null || orderedVideos.isEmpty()) {
+            throw new IllegalStateException("No videos to merge");
+        }
+        
+        MergeRequest mergeRequest = new MergeRequest();
+        for (VideoFile video : orderedVideos) {
+            mergeRequest.addVideoId(video.getId());
+        }
+        mergeRequest.setOutputFileName(outputFileName);
+        mergeRequest.setStatus("PROCESSING");
+        
+        // Calculate total duration
+        double totalDuration = orderedVideos.stream().mapToDouble(VideoFile::getDuration).sum();
+        mergeRequest.setTotalDuration(totalDuration);
+        
+        activeMerges.put(mergeRequest.getMergeId(), mergeRequest);
+        
+        // Start merge in background with ordered videos
+        executorService.submit(() -> {
+            try {
+                performMerge(mergeRequest, orderedVideos, callback);
+            } catch (Exception e) {
+                LOGGER.severe("Merge failed: " + e.getMessage());
+                mergeRequest.setStatus("FAILED");
+                mergeRequest.setErrorMessage(e.getMessage());
+                if (callback != null) {
+                    callback.onError(e.getMessage());
+                }
+            }
+        });
+        
+        return mergeRequest.getMergeId();
+    }
+    
     private void performMerge(MergeRequest mergeRequest, List<VideoFile> videos, MergeCallback callback) 
             throws Exception {
         
@@ -96,6 +132,14 @@ public class VideoMergeService {
         mergeRequest.setOutputFilePath(outputPath);
         
         LOGGER.info("Starting merge of " + videos.size() + " videos to " + outputPath);
+        
+        // Log the order of videos being merged
+        StringBuilder orderLog = new StringBuilder("Merging in order: ");
+        for (int i = 0; i < videos.size(); i++) {
+            if (i > 0) orderLog.append(" -> ");
+            orderLog.append(videos.get(i).getOriginalFileName());
+        }
+        LOGGER.info(orderLog.toString());
         
         if (callback != null) {
             callback.onStart();

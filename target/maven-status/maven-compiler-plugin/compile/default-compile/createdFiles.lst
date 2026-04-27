@@ -1,4 +1,5 @@
 com\videomerger\model\MergeRequest.class
+com\videomerger\servlet\MergeServlet$2.class
 com\videomerger\util\FileUtil.class
 com\videomerger\util\JsonUtil$SuccessResponse.class
 com\videomerger\service\FormatDetectorService.class
