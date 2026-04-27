@@ -1,83 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ include file="header.jsp" %>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Video Merger Pro - Merge Videos</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
-        
-        .main-content { max-width: 1200px; margin: 0 auto; padding: 2rem; }
-        
-        .flash-message-container { position: fixed; top: 80px; right: 20px; z-index: 9999; max-width: 400px; width: calc(100% - 40px); pointer-events: none; }
-        .flash-message { background: white; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 0.75rem; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.75rem; transform: translateX(100%); animation: slideIn 0.3s ease forwards; pointer-events: auto; border-left: 4px solid; }
-        @keyframes slideIn { to { transform: translateX(0); } }
-        @keyframes fadeOut { to { opacity: 0; transform: translateX(100%); visibility: hidden; } }
-        .flash-message.fade-out { animation: fadeOut 0.5s ease forwards; }
-        .flash-message.success { border-left-color: #10b981; }
-        .flash-message.error { border-left-color: #ef4444; }
-        .flash-message.info { border-left-color: #3b82f6; }
-        .flash-message.warning { border-left-color: #f59e0b; }
-        
-        .upload-area { background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.98) 100%); border-radius: 24px; padding: 3rem 2rem; text-align: center; border: 2px dashed #cbd5e0; transition: all 0.3s ease; cursor: pointer; margin-bottom: 2rem; }
-        .upload-area:hover, .upload-area.drag-over { border-color: #667eea; background: rgba(102,126,234,0.05); transform: translateY(-2px); }
-        .upload-icon { font-size: 4rem; color: #667eea; margin-bottom: 1rem; }
-        
-        .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
-        .video-card { background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1); transition: all 0.3s ease; }
-        .video-card:hover { transform: translateY(-5px); box-shadow: 0 8px 30px rgba(102,126,234,0.2); }
-        .video-preview { position: relative; background: #000; aspect-ratio: 16/9; cursor: pointer; }
-        .video-preview video { width: 100%; height: 100%; object-fit: cover; }
-        .play-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; background: rgba(102,126,234,0.9); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem; transition: all 0.3s ease; opacity: 0; }
-        .video-preview:hover .play-overlay { opacity: 1; }
-        .video-info { padding: 1rem; }
-        .video-title { font-weight: 600; margin-bottom: 0.5rem; color: #1a1a2e; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .video-meta { font-size: 0.8rem; color: #666; display: flex; justify-content: space-between; margin-bottom: 1rem; }
-        .remove-video { background: #ef4444; color: white; border: none; padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; width: 100%; font-weight: 600; transition: all 0.3s ease; }
-        .remove-video:hover { background: #dc2626; transform: scale(0.98); }
-        
-        .merge-section { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 24px; padding: 2rem; margin-top: 2rem; text-align: center; color: white; }
-        .merge-btn { background: white; color: #667eea; border: none; padding: 1rem 2rem; font-size: 1.1rem; font-weight: 700; border-radius: 50px; cursor: pointer; transition: all 0.3s ease; margin-top: 1rem; }
-        .merge-btn:hover { transform: scale(1.05); }
-        
-        .progress-section { background: white; border-radius: 24px; padding: 2rem; text-align: center; }
-        .progress-circle { width: 120px; height: 120px; margin: 0 auto 1rem; position: relative; }
-        .progress-ring { transform: rotate(-90deg); }
-        .progress-ring-circle { fill: none; stroke: #667eea; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 339.292; stroke-dashoffset: 339.292; transition: stroke-dashoffset 0.3s ease; }
-        .progress-bg { fill: none; stroke: #e2e8f0; stroke-width: 8; }
-        .progress-percent { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.5rem; font-weight: bold; color: #667eea; }
-        
-        .preview-section { margin-top: 2rem; background: white; border-radius: 24px; overflow: hidden; }
-        .preview-video { width: 100%; max-height: 400px; background: #000; }
-        .download-btn { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; padding: 1rem 2rem; font-size: 1rem; font-weight: 600; border-radius: 8px; cursor: pointer; margin: 1rem; }
-        .empty-state { text-align: center; padding: 3rem; color: #999; }
-        
-        .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); z-index: 10000; display: none; justify-content: center; align-items: center; }
-        .loading-spinner { background: white; padding: 2rem; border-radius: 20px; text-align: center; }
-        .spinner { width: 50px; height: 50px; border: 4px solid #e2e8f0; border-top-color: #667eea; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 1rem; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        
-        @media (max-width: 768px) { .video-grid { grid-template-columns: 1fr; } .main-content { padding: 1rem; } }
-    </style>
-</head>
-<body>
-
-<!-- Flash Message Container -->
-<div id="flashMessageContainer" class="flash-message-container"></div>
-
-<!-- Loading Overlay -->
-<div id="loadingOverlay" class="loading-overlay">
-    <div class="loading-spinner">
-        <div class="spinner"></div>
-        <p>Processing...</p>
-    </div>
-</div>
-
 <div class="main-content">
     <h1 style="color: white; text-align: center; margin-bottom: 2rem;">
         <i class="fas fa-cut"></i> Merge Videos Seamlessly
@@ -104,6 +27,45 @@
     <div id="progressSection" style="display: none;"></div>
     <div id="previewSection" style="display: none;"></div>
 </div>
+
+<style>
+    .main-content { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+    
+    .upload-area { background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.98) 100%); border-radius: 24px; padding: 3rem 2rem; text-align: center; border: 2px dashed #cbd5e0; transition: all 0.3s ease; cursor: pointer; margin-bottom: 2rem; }
+    .upload-area:hover, .upload-area.drag-over { border-color: #667eea; background: rgba(102,126,234,0.05); transform: translateY(-2px); }
+    .upload-icon { font-size: 4rem; color: #667eea; margin-bottom: 1rem; }
+    
+    .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+    .video-card { background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1); transition: all 0.3s ease; }
+    .video-card:hover { transform: translateY(-5px); box-shadow: 0 8px 30px rgba(102,126,234,0.2); }
+    .video-preview { position: relative; background: #000; aspect-ratio: 16/9; cursor: pointer; }
+    .video-preview video { width: 100%; height: 100%; object-fit: cover; }
+    .play-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; background: rgba(102,126,234,0.9); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem; transition: all 0.3s ease; opacity: 0; }
+    .video-preview:hover .play-overlay { opacity: 1; }
+    .video-info { padding: 1rem; }
+    .video-title { font-weight: 600; margin-bottom: 0.5rem; color: #1a1a2e; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .video-meta { font-size: 0.8rem; color: #666; display: flex; justify-content: space-between; margin-bottom: 1rem; }
+    .remove-video { background: #ef4444; color: white; border: none; padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; width: 100%; font-weight: 600; transition: all 0.3s ease; }
+    .remove-video:hover { background: #dc2626; transform: scale(0.98); }
+    
+    .merge-section { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 24px; padding: 2rem; margin-top: 2rem; text-align: center; color: white; }
+    .merge-btn { background: white; color: #667eea; border: none; padding: 1rem 2rem; font-size: 1.1rem; font-weight: 700; border-radius: 50px; cursor: pointer; transition: all 0.3s ease; margin-top: 1rem; }
+    .merge-btn:hover { transform: scale(1.05); }
+    
+    .progress-section { background: white; border-radius: 24px; padding: 2rem; text-align: center; }
+    .progress-circle { width: 120px; height: 120px; margin: 0 auto 1rem; position: relative; }
+    .progress-ring { transform: rotate(-90deg); }
+    .progress-ring-circle { fill: none; stroke: #667eea; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 339.292; stroke-dashoffset: 339.292; transition: stroke-dashoffset 0.3s ease; }
+    .progress-bg { fill: none; stroke: #e2e8f0; stroke-width: 8; }
+    .progress-percent { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.5rem; font-weight: bold; color: #667eea; }
+    
+    .preview-section { margin-top: 2rem; background: white; border-radius: 24px; overflow: hidden; }
+    .preview-video { width: 100%; max-height: 400px; background: #000; }
+    .download-btn { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; padding: 1rem 2rem; font-size: 1rem; font-weight: 600; border-radius: 8px; cursor: pointer; margin: 1rem; }
+    .empty-state { text-align: center; padding: 3rem; color: #999; }
+    
+    @media (max-width: 768px) { .video-grid { grid-template-columns: 1fr; } .main-content { padding: 1rem; } }
+</style>
 
 <script>
 let currentMergeId = null;
