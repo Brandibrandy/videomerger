@@ -3,6 +3,66 @@
 <%@ include file="header.jsp" %>
 
 <style>
+    .main-content {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+        min-height: calc(100vh - 140px);
+        position: relative;
+    }
+    
+    /* Flash message inside main content */
+    .flash-message-container {
+        position: fixed;
+        top: 80px;
+        right: 20px;
+        z-index: 9999;
+        max-width: 400px;
+        width: calc(100% - 40px);
+        pointer-events: none;
+    }
+    
+    .flash-message {
+        background: white;
+        border-radius: 12px;
+        padding: 1rem 1.25rem;
+        margin-bottom: 0.75rem;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        transform: translateX(100%);
+        animation: slideIn 0.3s ease forwards;
+        pointer-events: auto;
+        border-left: 4px solid;
+    }
+    
+    @keyframes slideIn {
+        to { transform: translateX(0); }
+    }
+    
+    @keyframes fadeOut {
+        to {
+            opacity: 0;
+            transform: translateX(100%);
+            visibility: hidden;
+        }
+    }
+    
+    .flash-message.fade-out {
+        animation: fadeOut 0.5s ease forwards;
+    }
+    
+    .flash-message.success { border-left-color: #10b981; }
+    .flash-message.error { border-left-color: #ef4444; }
+    .flash-message.info { border-left-color: #3b82f6; }
+    .flash-message.warning { border-left-color: #f59e0b; }
+    
+    .flash-icon { font-size: 1.25rem; }
+    .flash-content { flex: 1; font-size: 0.9rem; color: #1a1a2e; }
+    .flash-close { cursor: pointer; color: #999; transition: color 0.2s; font-size: 1rem; }
+    .flash-close:hover { color: #333; }
+    
     .upload-area {
         background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.98) 100%);
         border-radius: 24px;
@@ -235,14 +295,71 @@
         color: #999;
     }
     
+    .loading-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(5px);
+        z-index: 10000;
+        display: none;
+        justify-content: center;
+        align-items: center;
+    }
+    
+    .loading-spinner {
+        background: white;
+        padding: 2rem;
+        border-radius: 20px;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+    
+    .spinner {
+        width: 50px;
+        height: 50px;
+        border: 4px solid #e2e8f0;
+        border-top-color: #667eea;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin: 0 auto 1rem;
+    }
+    
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    
     @media (max-width: 768px) {
+        .main-content {
+            padding: 1rem;
+        }
         .video-grid {
             grid-template-columns: 1fr;
+        }
+        .flash-message-container {
+            top: 70px;
+            right: 10px;
+            left: 10px;
+            max-width: none;
+            width: auto;
         }
     }
 </style>
 
 <div class="main-content">
+    <!-- Flash Message Container - placed first in main content, outside all other elements -->
+    <div id="flashMessageContainer" class="flash-message-container"></div>
+    
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>Processing...</p>
+        </div>
+    </div>
+    
     <h1 style="color: white; text-align: center; margin-bottom: 2rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.2);">
         <i class="fas fa-cut"></i> Merge Videos Seamlessly
     </h1>
@@ -277,6 +394,61 @@
     let currentMergeId = null;
     let statusCheckInterval = null;
     let uploadedVideos = [];
+    
+    // Flash message functions
+    window.showFlash = function(message, type = 'info', duration = 5000) {
+        const container = document.getElementById('flashMessageContainer');
+        const messageId = 'flash_' + Date.now();
+        
+        const icons = {
+            success: 'fa-check-circle',
+            error: 'fa-exclamation-circle',
+            warning: 'fa-exclamation-triangle',
+            info: 'fa-info-circle'
+        };
+        
+        const colors = {
+            success: '#10b981',
+            error: '#ef4444',
+            warning: '#f59e0b',
+            info: '#3b82f6'
+        };
+        
+        const html = `
+            <div id="${messageId}" class="flash-message ${type}">
+                <i class="fas ${icons[type]} flash-icon" style="color: ${colors[type]}"></i>
+                <div class="flash-content">${escapeHtml(message)}</div>
+                <i class="fas fa-times flash-close" onclick="closeFlash('${messageId}')"></i>
+            </div>
+        `;
+        
+        container.insertAdjacentHTML('beforeend', html);
+        
+        setTimeout(() => {
+            closeFlash(messageId);
+        }, duration);
+    };
+    
+    window.closeFlash = function(id) {
+        const element = document.getElementById(id);
+        if (element) {
+            element.classList.add('fade-out');
+            setTimeout(() => {
+                element.remove();
+            }, 500);
+        }
+    };
+    
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    window.showLoading = function(show) {
+        const overlay = document.getElementById('loadingOverlay');
+        overlay.style.display = show ? 'flex' : 'none';
+    };
     
     document.addEventListener('DOMContentLoaded', function() {
         loadVideos();
@@ -397,7 +569,7 @@
                             </div>
                         </div>
                         <div class="video-info">
-                            <div class="video-title" title="${video.originalFileName}">
+                            <div class="video-title" title="${escapeHtml(video.originalFileName)}">
                                 <i class="fas fa-file-video"></i> ${video.originalFileName.length > 30 ? video.originalFileName.substring(0, 27) + '...' : video.originalFileName}
                             </div>
                             <div class="video-meta">
@@ -485,7 +657,7 @@
             
             if (result.success) {
                 currentMergeId = result.data;
-                showFlash('Merge started!', 'success');
+                showFlash('Merge started! Processing your videos...', 'success');
                 showProgressInterface();
                 startStatusCheck();
             } else {
@@ -540,7 +712,7 @@
                         showPreviewInterface(status.mergeId);
                     } else if (status.status === 'FAILED') {
                         clearInterval(statusCheckInterval);
-                        showFlash('Merge failed', 'error');
+                        showFlash('Merge failed: ' + (status.errorMessage || 'Unknown error'), 'error');
                         resetInterface();
                     }
                 }
@@ -565,8 +737,8 @@
         
         const statusText = document.getElementById('progressStatus');
         if (statusText) {
-            if (percent < 30) statusText.innerHTML = '<i class="fas fa-film"></i> Analyzing...';
-            else if (percent < 70) statusText.innerHTML = '<i class="fas fa-code-branch"></i> Merging...';
+            if (percent < 30) statusText.innerHTML = '<i class="fas fa-film"></i> Analyzing videos...';
+            else if (percent < 70) statusText.innerHTML = '<i class="fas fa-code-branch"></i> Merging streams...';
             else statusText.innerHTML = '<i class="fas fa-check-circle"></i> Finalizing...';
         }
     }

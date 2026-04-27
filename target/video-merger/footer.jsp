@@ -1,6 +1,5 @@
-<%-- src/main/webapp/footer.jsp --%>
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
-<footer style="background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-top: 1px solid rgba(0,0,0,0.05); margin-top: 3rem;">
+<footer style="background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-top: 1px solid rgba(0,0,0,0.05); margin-top: 3rem;">
     <div style="max-width: 1400px; margin: 0 auto; padding: 2rem;">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
             <div>
@@ -37,5 +36,3 @@
         </div>
     </div>
 </footer>
-</body>
-</html>
