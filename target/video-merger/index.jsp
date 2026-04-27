@@ -3,7 +3,6 @@
 <%@ include file="header.jsp" %>
 
 <style>
-    /* Professional Styling */
     .upload-area {
         background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.98) 100%);
         border-radius: 24px;
@@ -133,7 +132,6 @@
         transform: scale(0.98);
     }
     
-    /* Merge Section */
     .merge-section {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         border-radius: 24px;
@@ -141,7 +139,6 @@
         margin-top: 2rem;
         text-align: center;
         color: white;
-        transition: all 0.5s ease;
     }
     
     .merge-btn {
@@ -157,17 +154,11 @@
         margin-top: 1rem;
     }
     
-    .merge-btn:hover:not(:disabled) {
+    .merge-btn:hover {
         transform: scale(1.05);
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
     }
     
-    .merge-btn:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-    }
-    
-    /* Progress Section */
     .progress-section {
         background: white;
         border-radius: 24px;
@@ -213,13 +204,11 @@
         color: #667eea;
     }
     
-    /* Preview Section */
     .preview-section {
         margin-top: 2rem;
         background: white;
         border-radius: 24px;
         overflow: hidden;
-        animation: fadeInUp 0.5s ease;
     }
     
     .preview-video {
@@ -238,12 +227,6 @@
         border-radius: 8px;
         cursor: pointer;
         margin: 1rem;
-        transition: all 0.3s ease;
-    }
-    
-    .download-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 5px 15px rgba(16, 185, 129, 0.3);
     }
     
     .empty-state {
@@ -256,10 +239,6 @@
         .video-grid {
             grid-template-columns: 1fr;
         }
-        
-        .merge-section {
-            padding: 1.5rem;
-        }
     }
 </style>
 
@@ -268,7 +247,6 @@
         <i class="fas fa-cut"></i> Merge Videos Seamlessly
     </h1>
     
-    <!-- Upload Area -->
     <div id="uploadArea" class="upload-area" onclick="document.getElementById('fileInput').click()">
         <div class="upload-icon">
             <i class="fas fa-cloud-upload-alt"></i>
@@ -278,10 +256,8 @@
         <input type="file" id="fileInput" multiple accept="video/mp4,video/avi,video/quicktime,video/x-matroska,video/webm" style="display: none;">
     </div>
     
-    <!-- Videos List -->
     <div id="videosContainer"></div>
     
-    <!-- Merge Section -->
     <div id="mergeSection" style="display: none;">
         <div class="merge-section">
             <i class="fas fa-object-group" style="font-size: 3rem;"></i>
@@ -293,10 +269,7 @@
         </div>
     </div>
     
-    <!-- Progress Section -->
     <div id="progressSection" style="display: none;"></div>
-    
-    <!-- Preview Section -->
     <div id="previewSection" style="display: none;"></div>
 </div>
 
@@ -325,8 +298,7 @@
         uploadArea.addEventListener('drop', (e) => {
             e.preventDefault();
             uploadArea.classList.remove('drag-over');
-            const files = Array.from(e.dataTransfer.files);
-            uploadFiles(files);
+            uploadFiles(Array.from(e.dataTransfer.files));
         });
         
         document.getElementById('fileInput').addEventListener('change', (e) => {
@@ -415,7 +387,7 @@
             <h2 style="color: white; margin-bottom: 1rem;"><i class="fas fa-list"></i> Uploaded Videos (${videos.length})</h2>
             <div class="video-grid">
                 ${videos.map(video => `
-                    <div class="video-card" data-id="${video.id}">
+                    <div class="video-card">
                         <div class="video-preview" onclick="playVideo('${video.id}')">
                             <video>
                                 <source src="/api/upload/${video.id}" type="video/mp4">
@@ -482,7 +454,9 @@
             
             if (response.ok) {
                 showFlash('Video removed', 'success');
-                loadVideos();
+                await loadVideos();
+            } else {
+                showFlash('Failed to remove video', 'error');
             }
         } catch (error) {
             showFlash('Error removing video', 'error');
@@ -503,9 +477,7 @@
         try {
             const response = await fetch('/api/merge', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: `fileName=${encodeURIComponent(fileName)}`
             });
             
@@ -513,7 +485,7 @@
             
             if (result.success) {
                 currentMergeId = result.data;
-                showFlash('Merge started! Processing your videos...', 'success');
+                showFlash('Merge started!', 'success');
                 showProgressInterface();
                 startStatusCheck();
             } else {
@@ -530,9 +502,8 @@
         document.getElementById('uploadArea').style.display = 'none';
         document.getElementById('mergeSection').style.display = 'none';
         
-        const progressSection = document.getElementById('progressSection');
-        progressSection.style.display = 'block';
-        progressSection.innerHTML = `
+        document.getElementById('progressSection').style.display = 'block';
+        document.getElementById('progressSection').innerHTML = `
             <div class="progress-section">
                 <div class="progress-circle">
                     <svg class="progress-ring" width="120" height="120">
@@ -543,7 +514,7 @@
                 </div>
                 <h3><i class="fas fa-sync-alt fa-spin"></i> Merging Videos</h3>
                 <p id="progressStatus">Processing...</p>
-                <button onclick="cancelMerge()" class="merge-btn" style="background: #ef4444; color: white; margin-top: 1rem;">
+                <button onclick="cancelMerge()" class="merge-btn" style="background: #ef4444; color: white;">
                     <i class="fas fa-stop"></i> Cancel
                 </button>
             </div>
@@ -569,7 +540,7 @@
                         showPreviewInterface(status.mergeId);
                     } else if (status.status === 'FAILED') {
                         clearInterval(statusCheckInterval);
-                        showFlash('Merge failed: ' + (status.errorMessage || 'Unknown error'), 'error');
+                        showFlash('Merge failed', 'error');
                         resetInterface();
                     }
                 }
@@ -594,41 +565,32 @@
         
         const statusText = document.getElementById('progressStatus');
         if (statusText) {
-            if (percent < 30) statusText.innerHTML = '<i class="fas fa-film"></i> Analyzing videos...';
-            else if (percent < 70) statusText.innerHTML = '<i class="fas fa-code-branch"></i> Merging streams...';
+            if (percent < 30) statusText.innerHTML = '<i class="fas fa-film"></i> Analyzing...';
+            else if (percent < 70) statusText.innerHTML = '<i class="fas fa-code-branch"></i> Merging...';
             else statusText.innerHTML = '<i class="fas fa-check-circle"></i> Finalizing...';
         }
     }
     
     async function showPreviewInterface(mergeId) {
-        try {
-            const response = await fetch(`/api/status?mergeId=${mergeId}`);
-            const result = await response.json();
-            
-            if (result.success && result.data && result.data.status === 'COMPLETED') {
-                const previewSection = document.getElementById('previewSection');
-                previewSection.style.display = 'block';
-                previewSection.innerHTML = `
-                    <div class="preview-section">
-                        <video class="preview-video" controls>
-                            <source src="/api/download?mergeId=${mergeId}" type="video/mp4">
-                        </video>
-                        <div style="text-align: center; padding: 1rem;">
-                            <button onclick="downloadMergedVideo('${mergeId}')" class="download-btn">
-                                <i class="fas fa-download"></i> Download Merged Video
-                            </button>
-                            <button onclick="resetInterface()" class="merge-btn" style="background: #667eea; color: white;">
-                                <i class="fas fa-plus"></i> Merge More Videos
-                            </button>
-                        </div>
-                    </div>
-                `;
-                
-                showFlash('Merge completed successfully!', 'success');
-            }
-        } catch (error) {
-            console.error('Preview error:', error);
-        }
+        const previewSection = document.getElementById('previewSection');
+        previewSection.style.display = 'block';
+        previewSection.innerHTML = `
+            <div class="preview-section">
+                <video class="preview-video" controls autoplay>
+                    <source src="/api/download?mergeId=${mergeId}" type="video/mp4">
+                </video>
+                <div style="text-align: center; padding: 1rem;">
+                    <button onclick="downloadMergedVideo('${mergeId}')" class="download-btn">
+                        <i class="fas fa-download"></i> Download Merged Video
+                    </button>
+                    <button onclick="resetInterface()" class="merge-btn" style="background: #667eea; color: white;">
+                        <i class="fas fa-plus"></i> Merge More Videos
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        showFlash('Merge completed successfully!', 'success');
     }
     
     window.downloadMergedVideo = function(mergeId) {
