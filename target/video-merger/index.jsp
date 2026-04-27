@@ -416,9 +416,9 @@
             <div class="video-grid">
                 ${videos.map(video => `
                     <div class="video-card" data-id="${video.id}">
-                        <div class="video-preview" onclick="playVideo('${video.filePath}')">
+                        <div class="video-preview" onclick="playVideo('${video.id}')">
                             <video>
-                                <source src="/api/preview?path=${encodeURIComponent(video.filePath)}" type="video/mp4">
+                                <source src="/api/upload/${video.id}" type="video/mp4">
                             </video>
                             <div class="play-overlay">
                                 <i class="fas fa-play"></i>
@@ -443,7 +443,7 @@
         `;
     }
     
-    window.playVideo = function(filePath) {
+    window.playVideo = function(videoId) {
         const modal = document.createElement('div');
         modal.style.cssText = `
             position: fixed;
@@ -465,7 +465,7 @@
         video.style.maxWidth = '90%';
         video.style.maxHeight = '90%';
         video.style.borderRadius = '8px';
-        video.src = '/api/preview?path=' + encodeURIComponent(filePath);
+        video.src = '/api/upload/' + videoId;
         
         modal.appendChild(video);
         modal.onclick = () => modal.remove();

@@ -1,4 +1,3 @@
-// src/main/java/com/videomerger/servlet/UploadServlet.java
 package com.videomerger.servlet;
 
 import com.videomerger.model.VideoFile;
@@ -6,11 +5,9 @@ import com.videomerger.service.FormatDetectorService;
 import com.videomerger.service.VideoMergeService;
 import com.videomerger.util.FileUtil;
 import com.videomerger.util.JsonUtil;
-
 import org.apache.commons.fileupload.FileItem;
 import org.apache.commons.fileupload.disk.DiskFileItemFactory;
 import org.apache.commons.fileupload.servlet.ServletFileUpload;
-import org.apache.commons.io.IOUtils;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.MultipartConfig;
@@ -20,14 +17,15 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.io.*;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
 
-@WebServlet("/api/upload")
+@WebServlet("/api/upload/*")
 @MultipartConfig(
-    fileSizeThreshold = 1024 * 1024 * 10, // 10MB threshold
-    maxFileSize = 1024 * 1024 * 1024,     // 1GB max file size
-    maxRequestSize = 1024 * 1024 * 1024 * 5 // 5GB max request size
+    fileSizeThreshold = 1024 * 1024 * 10,
+    maxFileSize = 1024 * 1024 * 1024,
+    maxRequestSize = 1024 * 1024 * 1024 * 5
 )
 public class UploadServlet extends HttpServlet {
     
@@ -49,59 +47,36 @@ public class UploadServlet extends HttpServlet {
         String sessionId = session.getId();
         
         try {
-            // Check if we have a multipart upload
             boolean isMultipart = ServletFileUpload.isMultipartContent(request);
-            
             if (!isMultipart) {
                 JsonUtil.sendError(response, 400, "No file uploaded");
                 return;
             }
             
-            // Create factory for disk-based file items
             DiskFileItemFactory factory = new DiskFileItemFactory();
             factory.setRepository(new File(FileUtil.getTempDir()));
-            factory.setSizeThreshold(1024 * 1024 * 10); // 10MB threshold
+            factory.setSizeThreshold(1024 * 1024 * 10);
             
             ServletFileUpload upload = new ServletFileUpload(factory);
-            upload.setFileSizeMax(1024L * 1024 * 1024 * 2); // 2GB max file size
+            upload.setFileSizeMax(1024L * 1024 * 1024 * 2);
             
-            // Parse the request
             List<FileItem> items = upload.parseRequest(request);
             
             for (FileItem item : items) {
                 if (!item.isFormField() && item.getSize() > 0) {
-                    String fileName = item.getName();
-                    if (fileName == null || fileName.trim().isEmpty()) {
-                        continue;
-                    }
+                    String fileName = new File(item.getName()).getName();
                     
-                    // Extract original filename
-                    fileName = new File(fileName).getName();
-                    
-                    // Validate it's a video file
                     if (!FileUtil.isVideoFile(fileName)) {
-                        JsonUtil.sendError(response, 400, "Invalid file type. Please upload video files only.");
+                        JsonUtil.sendError(response, 400, "Invalid file type");
                         return;
                     }
                     
-                    // Save the file
-                    String filePath = null;
-                    try (InputStream inputStream = item.getInputStream()) {
-                        filePath = FileUtil.saveUploadedFile(inputStream, fileName);
-                    }
-                    
-                    // Create VideoFile object
+                    String filePath = FileUtil.saveUploadedFile(item.getInputStream(), fileName);
                     VideoFile video = new VideoFile(fileName, filePath, item.getSize());
-                    
-                    // Analyze video metadata
                     formatDetector.analyzeVideo(video);
-                    
-                    // Add to session
                     mergeService.addVideo(sessionId, video);
                     
-                    // Send success response with video info
                     JsonUtil.sendSuccess(response, "File uploaded successfully", video);
-                    LOGGER.info("Uploaded video: " + fileName + " (" + item.getSize() + " bytes)");
                     return;
                 }
             }
@@ -117,14 +92,90 @@ public class UploadServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) 
             throws ServletException, IOException {
-        // Get list of uploaded videos for this session
+        
+        String pathInfo = request.getPathInfo();
+        
+        // Preview video if ID is in path
+        if (pathInfo != null && !pathInfo.equals("/")) {
+            String videoId = pathInfo.substring(1);
+            previewVideo(videoId, request, response);
+            return;
+        }
+        
+        // List videos
         HttpSession session = request.getSession(false);
         if (session != null) {
-            String sessionId = session.getId();
-            List<VideoFile> videos = mergeService.getSessionVideos(sessionId);
+            List<VideoFile> videos = mergeService.getSessionVideos(session.getId());
             JsonUtil.sendSuccess(response, "Videos retrieved", videos);
         } else {
-            JsonUtil.sendSuccess(response, "No videos", new java.util.ArrayList<>());
+            JsonUtil.sendSuccess(response, "No videos", new ArrayList<>());
+        }
+    }
+    
+    @Override
+    protected void doDelete(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException {
+        
+        String pathInfo = request.getPathInfo();
+        if (pathInfo == null || pathInfo.equals("/")) {
+            JsonUtil.sendError(response, 400, "Video ID required");
+            return;
+        }
+        
+        String videoId = pathInfo.substring(1);
+        HttpSession session = request.getSession(false);
+        
+        if (session == null) {
+            JsonUtil.sendError(response, 401, "No session found");
+            return;
+        }
+        
+        boolean removed = mergeService.removeVideo(session.getId(), videoId);
+        
+        if (removed) {
+            JsonUtil.sendSuccess(response, "Video removed successfully");
+        } else {
+            JsonUtil.sendError(response, 404, "Video not found");
+        }
+    }
+    
+    private void previewVideo(String videoId, HttpServletRequest request, HttpServletResponse response) 
+            throws IOException {
+        
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            response.sendError(404);
+            return;
+        }
+        
+        List<VideoFile> videos = mergeService.getSessionVideos(session.getId());
+        VideoFile targetVideo = videos.stream()
+                .filter(v -> v.getId().equals(videoId))
+                .findFirst()
+                .orElse(null);
+        
+        if (targetVideo == null) {
+            response.sendError(404);
+            return;
+        }
+        
+        File videoFile = new File(targetVideo.getFilePath());
+        if (!videoFile.exists()) {
+            response.sendError(404);
+            return;
+        }
+        
+        response.setContentType("video/mp4");
+        response.setContentLengthLong(videoFile.length());
+        
+        try (InputStream is = new FileInputStream(videoFile);
+             OutputStream os = response.getOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = is.read(buffer)) != -1) {
+                os.write(buffer, 0, bytesRead);
+            }
+            os.flush();
         }
     }
 }
