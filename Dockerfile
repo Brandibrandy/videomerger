@@ -29,12 +29,13 @@ RUN mkdir -p /tmp/videomerger/uploads && \
     mkdir -p /tmp/videomerger/temp && \
     chmod -R 777 /tmp/videomerger
 
-# Enable detailed logging to see the actual error
-ENV JAVA_OPTS="-Xms256m -Xmx512m -Dfile.encoding=UTF-8"
-ENV CATALINA_OPTS="-Dorg.apache.catalina.startup.EXIT_ON_INIT_FAILURE=true"
+# CRITICAL FIX: Change shutdown port to a different number and change shutdown command
+# This prevents Render's HEAD requests from being interpreted as shutdown commands
+RUN sed -i 's/port="8005"/port="8006"/' /usr/local/tomcat/conf/server.xml
+RUN sed -i 's/shutdown="SHUTDOWN"/shutdown="STOP"/' /usr/local/tomcat/conf/server.xml
 
-# Keep logs verbose
-RUN sed -i 's/level="FINE"/level="ALL"/' /usr/local/tomcat/conf/logging.properties
+# Enable detailed logging
+ENV JAVA_OPTS="-Xms256m -Xmx512m -Dfile.encoding=UTF-8"
 
 EXPOSE 8080
 CMD ["catalina.sh", "run"]
