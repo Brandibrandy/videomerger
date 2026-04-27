@@ -9,12 +9,11 @@
     <display-name>Video Merger Application</display-name>
     <description>Merge multiple videos into one without quality loss - Professional video merging tool</description>
     
-    <!-- Welcome file list -->
     <welcome-file-list>
         <welcome-file>index.jsp</welcome-file>
     </welcome-file-list>
     
-    <!-- ===== CLEAN URL MAPPINGS FOR JSPS ONLY ===== -->
+    <!-- JSP clean URL mappings -->
     <servlet>
         <servlet-name>Home</servlet-name>
         <jsp-file>/index.jsp</jsp-file>
@@ -150,14 +149,14 @@
     </context-param>
     <context-param>
         <param-name>tempDir</param-name>
-        <param-value>/data/videomerger/temp</param-value>
+        <param-value>/tmp/videomerger/temp</param-value>
     </context-param>
     <context-param>
         <param-name>uploadDir</param-name>
-        <param-value>/data/videomerger/uploads</param-value>
+        <param-value>/tmp/videomerger/uploads</param-value>
     </context-param>
     <context-param>
         <param-name>outputDir</param-name>
-        <param-value>/data/videomerger/outputs</param-value>
+        <param-value>/tmp/videomerger/outputs</param-value>
     </context-param>
 </web-app>

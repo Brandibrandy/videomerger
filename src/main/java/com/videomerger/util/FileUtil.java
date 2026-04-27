@@ -9,9 +9,10 @@ import java.util.zip.Checksum;
 
 public class FileUtil {
     
-    private static final String BASE_UPLOAD_DIR = System.getProperty("java.io.tmpdir") + "/video-merger/uploads";
-    private static final String BASE_OUTPUT_DIR = System.getProperty("java.io.tmpdir") + "/video-merger/outputs";
-    private static final String BASE_TEMP_DIR = System.getProperty("java.io.tmpdir") + "/video-merger/temp";
+    // Use /tmp directly for Render.com compatibility
+    private static final String BASE_UPLOAD_DIR = "/tmp/videomerger/uploads";
+    private static final String BASE_OUTPUT_DIR = "/tmp/videomerger/outputs";
+    private static final String BASE_TEMP_DIR = "/tmp/videomerger/temp";
     
     static {
         createDirectories();
@@ -22,7 +23,9 @@ public class FileUtil {
             Files.createDirectories(Paths.get(BASE_UPLOAD_DIR));
             Files.createDirectories(Paths.get(BASE_OUTPUT_DIR));
             Files.createDirectories(Paths.get(BASE_TEMP_DIR));
+            System.out.println("Directories created at: " + BASE_UPLOAD_DIR);
         } catch (IOException e) {
+            System.err.println("Failed to create directories: " + e.getMessage());
             e.printStackTrace();
         }
     }
@@ -52,13 +55,19 @@ public class FileUtil {
         String uniqueFileName = generateUniqueFileName(fileName);
         Path filePath = Paths.get(BASE_UPLOAD_DIR, uniqueFileName);
         Files.copy(inputStream, filePath, StandardCopyOption.REPLACE_EXISTING);
+        System.out.println("File saved: " + filePath.toString());
         return filePath.toString();
     }
     
     public static boolean deleteFile(String filePath) {
         try {
-            return Files.deleteIfExists(Paths.get(filePath));
+            boolean deleted = Files.deleteIfExists(Paths.get(filePath));
+            if (deleted) {
+                System.out.println("File deleted: " + filePath);
+            }
+            return deleted;
         } catch (IOException e) {
+            System.err.println("Failed to delete file: " + filePath);
             return false;
         }
     }
@@ -68,12 +77,12 @@ public class FileUtil {
             Path directory = Paths.get(dirPath);
             if (Files.exists(directory)) {
                 Files.walk(directory)
-                    .sorted((a, b) -> b.compareTo(a)) // Reverse order to delete files before directory
+                    .sorted((a, b) -> b.compareTo(a))
                     .forEach(path -> {
                         try {
                             Files.deleteIfExists(path);
                         } catch (IOException e) {
-                            e.printStackTrace();
+                            System.err.println("Failed to delete: " + path);
                         }
                     });
                 return true;
@@ -124,6 +133,7 @@ public class FileUtil {
                 try {
                     if (now - Files.getLastModifiedTime(path).toMillis() > maxAgeMillis) {
                         Files.deleteIfExists(path);
+                        System.out.println("Cleaned up old file: " + path);
                     }
                 } catch (IOException e) {
                     e.printStackTrace();
