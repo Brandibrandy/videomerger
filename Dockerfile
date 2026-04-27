@@ -30,7 +30,7 @@ RUN mvn clean package -DskipTests
 # Remove default Tomcat ROOT app
 RUN rm -rf /usr/local/tomcat/webapps/*
 
-# Copy built WAR to Tomcat webapps (no --from needed in single stage)
+# Copy built WAR to Tomcat webapps
 RUN cp /app/target/video-merger.war /usr/local/tomcat/webapps/ROOT.war
 
 # Create directories for video processing
@@ -39,13 +39,12 @@ RUN mkdir -p /tmp/videomerger/uploads && \
     mkdir -p /tmp/videomerger/temp && \
     chmod -R 777 /tmp/videomerger
 
+# DO NOT disable shutdown port - keep default for Render.com
+# Remove this line: RUN sed -i 's/port="8005"/port="-1"/' ...
+
 # Set environment variables
 ENV JAVA_OPTS="-Xms256m -Xmx512m -Dfile.encoding=UTF-8"
 ENV FFMPEG_PATH=/usr/bin/ffmpeg
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=5 \
-    CMD curl -f http://localhost:8080/ || exit 1
 
 # Expose port
 EXPOSE 8080
