@@ -8,7 +8,6 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes slideIn { to { transform: translateX(0); } }
     @keyframes fadeOut { to { opacity: 0; transform: translateX(100%); visibility: hidden; } }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
     @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
     
     .flash-message {
@@ -33,7 +32,6 @@
     
     .main-content { max-width: 1400px; margin: 0 auto; padding: 2rem; }
     
-    /* Upload Area */
     .upload-area {
         background: rgba(255,255,255,0.95);
         border-radius: 28px;
@@ -48,7 +46,6 @@
     .upload-area:hover, .upload-area.drag-over { border-color: #667eea; background: rgba(102,126,234,0.1); transform: translateY(-2px); }
     .upload-icon { font-size: 4rem; color: #667eea; margin-bottom: 1rem; }
     
-    /* Upload Progress Inside Upload Area */
     .upload-progress {
         margin-top: 1.5rem;
         padding: 1rem;
@@ -72,13 +69,8 @@
         animation: shimmer 1.5s infinite;
         background-size: 200% 100%;
     }
-    .upload-file-name {
-        font-size: 0.85rem;
-        color: #666;
-        margin-top: 0.5rem;
-    }
+    .upload-file-name { font-size: 0.85rem; color: #666; margin-top: 0.5rem; }
     
-    /* Stats Bar */
     .stats-bar {
         background: rgba(255,255,255,0.9);
         border-radius: 20px;
@@ -109,7 +101,6 @@
         color: white;
     }
     
-    /* Video Grid */
     .video-grid { 
         display: grid; 
         grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); 
@@ -203,7 +194,6 @@
     }
     .remove-video:hover { background: #dc2626; }
     
-    /* Action Buttons */
     .action-buttons {
         display: flex;
         gap: 1rem;
@@ -228,7 +218,6 @@
     .btn-danger { background: #ef4444; color: white; }
     .btn-danger:hover { background: #dc2626; transform: translateY(-2px); }
     
-    /* Progress Section - Inline */
     .progress-section {
         background: white;
         border-radius: 28px;
@@ -264,7 +253,6 @@
         color: #667eea;
     }
     
-    /* Preview Section */
     .preview-section {
         background: white;
         border-radius: 28px;
@@ -314,14 +302,12 @@
         <i class="fas fa-cut"></i> Merge Videos Seamlessly
     </h1>
     
-    <!-- Upload Area -->
     <div id="uploadArea" class="upload-area" onclick="document.getElementById('fileInput').click()">
         <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
         <h3>Click or Drag & Drop Videos Here</h3>
         <p style="color: #666; margin-top: 0.5rem;">Supports MP4, AVI, MOV, MKV, WEBM (Up to 2GB each)</p>
         <input type="file" id="fileInput" multiple accept="video/*" style="display: none;">
         
-        <!-- Upload Progress Inside Upload Area -->
         <div id="uploadProgress" class="upload-progress">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span><i class="fas fa-spinner fa-pulse"></i> Uploading...</span>
@@ -334,7 +320,6 @@
         </div>
     </div>
     
-    <!-- Stats Bar -->
     <div id="statsBar" style="display: none;">
         <div class="stats-bar">
             <div class="stat-item">
@@ -356,10 +341,8 @@
         </div>
     </div>
     
-    <!-- Videos Container -->
     <div id="videosContainer"></div>
     
-    <!-- Action Buttons -->
     <div id="actionButtons" style="display: none;">
         <div class="action-buttons">
             <button id="mergeBtn" class="btn btn-primary"><i class="fas fa-play"></i> Merge Videos</button>
@@ -367,10 +350,7 @@
         </div>
     </div>
     
-    <!-- Progress Section (Inline) -->
     <div id="progressSection" style="display: none;"></div>
-    
-    <!-- Preview Section -->
     <div id="previewSection" style="display: none;"></div>
 </div>
 
@@ -382,7 +362,6 @@
     var currentUploadIndex = 0;
     var filesToUpload = [];
 
-    // Flash Message
     function showFlash(message, type, duration) {
         type = type || 'info';
         duration = duration || 5000;
@@ -458,15 +437,21 @@
             return;
         }
         
-        // Show upload progress UI
         var uploadProgressDiv = document.getElementById('uploadProgress');
         var totalFilesSpan = document.getElementById('totalFiles');
         var uploadCountSpan = document.getElementById('uploadCount');
+        var progressFill = document.getElementById('uploadProgressFill');
+        
+        if (!uploadProgressDiv || !totalFilesSpan || !uploadCountSpan || !progressFill) {
+            console.error('Upload progress elements not found');
+            showFlash('Upload progress error', 'error');
+            return;
+        }
         
         uploadProgressDiv.style.display = 'block';
         totalFilesSpan.textContent = videoFiles.length;
         uploadCountSpan.textContent = '0';
-        document.getElementById('uploadProgressFill').style.width = '0%';
+        progressFill.style.width = '0%';
         
         filesToUpload = videoFiles;
         currentUploadIndex = 0;
@@ -475,9 +460,10 @@
 
     async function uploadNextFile() {
         if (currentUploadIndex >= filesToUpload.length) {
-            setTimeout(function() {
-                document.getElementById('uploadProgress').style.display = 'none';
-            }, 1000);
+            var uploadProgressDiv = document.getElementById('uploadProgress');
+            if (uploadProgressDiv) {
+                setTimeout(function() { uploadProgressDiv.style.display = 'none'; }, 1000);
+            }
             return;
         }
         
@@ -486,7 +472,7 @@
         var uploadCountSpan = document.getElementById('uploadCount');
         var progressFill = document.getElementById('uploadProgressFill');
         
-        fileNameSpan.textContent = 'Uploading: ' + file.name;
+        if (fileNameSpan) fileNameSpan.textContent = 'Uploading: ' + file.name;
         
         var formData = new FormData();
         formData.append('video', file);
@@ -498,10 +484,12 @@
             if (result.success) {
                 showFlash(file.name + ' uploaded!', 'success');
                 currentUploadIndex++;
-                uploadCountSpan.textContent = currentUploadIndex;
-                var percent = (currentUploadIndex / filesToUpload.length) * 100;
-                progressFill.style.width = percent + '%';
-                fileNameSpan.textContent = 'Uploaded: ' + file.name;
+                if (uploadCountSpan) uploadCountSpan.textContent = currentUploadIndex;
+                if (progressFill) {
+                    var percent = (currentUploadIndex / filesToUpload.length) * 100;
+                    progressFill.style.width = percent + '%';
+                }
+                if (fileNameSpan) fileNameSpan.textContent = 'Uploaded: ' + file.name;
                 await loadVideos();
                 uploadNextFile();
             } else {
@@ -528,14 +516,14 @@
                 var actionDiv = document.getElementById('actionButtons');
                 var statsBar = document.getElementById('statsBar');
                 if (uploadedVideos.length >= 2) {
-                    actionDiv.style.display = 'block';
-                    statsBar.style.display = 'block';
+                    if (actionDiv) actionDiv.style.display = 'block';
+                    if (statsBar) statsBar.style.display = 'flex';
                 } else if (uploadedVideos.length > 0) {
-                    actionDiv.style.display = 'none';
-                    statsBar.style.display = 'block';
+                    if (actionDiv) actionDiv.style.display = 'none';
+                    if (statsBar) statsBar.style.display = 'flex';
                 } else {
-                    actionDiv.style.display = 'none';
-                    statsBar.style.display = 'none';
+                    if (actionDiv) actionDiv.style.display = 'none';
+                    if (statsBar) statsBar.style.display = 'none';
                 }
             }
         } catch (error) {
@@ -550,13 +538,18 @@
             totalSize += uploadedVideos[i].fileSize;
             totalDuration += (uploadedVideos[i].duration || 0);
         }
-        document.getElementById('videoCount').textContent = uploadedVideos.length;
-        document.getElementById('totalDuration').textContent = formatDuration(totalDuration);
-        document.getElementById('totalSize').textContent = formatBytes(totalSize);
+        var videoCountEl = document.getElementById('videoCount');
+        var totalDurationEl = document.getElementById('totalDuration');
+        var totalSizeEl = document.getElementById('totalSize');
+        if (videoCountEl) videoCountEl.textContent = uploadedVideos.length;
+        if (totalDurationEl) totalDurationEl.textContent = formatDuration(totalDuration);
+        if (totalSizeEl) totalSizeEl.textContent = formatBytes(totalSize);
     }
 
     function renderVideos(videos) {
         var container = document.getElementById('videosContainer');
+        if (!container) return;
+        
         if (videos.length === 0) {
             container.innerHTML = '<div class="empty-state"><i class="fas fa-video" style="font-size:3rem; margin-bottom:1rem; display:block"></i><p>No videos uploaded yet. Upload some videos to get started!</p></div>';
             return;
@@ -588,7 +581,6 @@
         html += '</div>';
         container.innerHTML = html;
         
-        // Setup drag and drop events
         var cards = document.querySelectorAll('.video-card');
         for (var j = 0; j < cards.length; j++) {
             cards[j].addEventListener('dragstart', handleDragStart);
@@ -644,7 +636,6 @@
     async function removeVideo(videoId, index) {
         if (!confirm('Remove this video?')) return;
         
-        // Stop the video if it's playing
         var videoCards = document.querySelectorAll('.video-card');
         if (videoCards[index]) {
             var videoElement = videoCards[index].querySelector('video');
@@ -666,16 +657,18 @@
                 var actionDiv = document.getElementById('actionButtons');
                 var statsBar = document.getElementById('statsBar');
                 if (uploadedVideos.length >= 2) {
-                    actionDiv.style.display = 'block';
-                    statsBar.style.display = 'block';
+                    if (actionDiv) actionDiv.style.display = 'block';
+                    if (statsBar) statsBar.style.display = 'flex';
                 } else if (uploadedVideos.length > 0) {
-                    actionDiv.style.display = 'none';
-                    statsBar.style.display = 'block';
+                    if (actionDiv) actionDiv.style.display = 'none';
+                    if (statsBar) statsBar.style.display = 'flex';
                 } else {
-                    actionDiv.style.display = 'none';
-                    statsBar.style.display = 'none';
-                    // Clear the container completely
-                    document.getElementById('videosContainer').innerHTML = '<div class="empty-state"><i class="fas fa-video" style="font-size:3rem; margin-bottom:1rem; display:block"></i><p>No videos uploaded yet. Upload some videos to get started!</p></div>';
+                    if (actionDiv) actionDiv.style.display = 'none';
+                    if (statsBar) statsBar.style.display = 'none';
+                    var container = document.getElementById('videosContainer');
+                    if (container) {
+                        container.innerHTML = '<div class="empty-state"><i class="fas fa-video" style="font-size:3rem; margin-bottom:1rem; display:block"></i><p>No videos uploaded yet. Upload some videos to get started!</p></div>';
+                    }
                 }
             } else {
                 showFlash('Failed to remove', 'error');
@@ -685,112 +678,135 @@
         }
     }
 
-    document.getElementById('mergeBtn')?.addEventListener('click', async function() {
-        if (uploadedVideos.length < 2) {
-            showFlash('Need at least 2 videos', 'warning');
-            return;
-        }
-        
-        var firstName = uploadedVideos[0].originalFileName;
-        var baseName = firstName.substring(0, firstName.lastIndexOf('.')) || firstName;
-        var fileName = baseName + '_merged';
-        
-        var mergeBtn = document.getElementById('mergeBtn');
-        mergeBtn.disabled = true;
-        mergeBtn.innerHTML = '<i class="fas fa-spinner fa-pulse"></i> Starting Merge...';
-        
-        try {
-            var response = await fetch('/api/merge', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'fileName=' + encodeURIComponent(fileName)
-            });
-            var result = await response.json();
-            if (result.success) {
-                currentMergeId = result.data;
-                showFlash('Merge started! Processing your videos...', 'success');
-                showProgressInterface();
-                startStatusCheck();
-            } else {
-                showFlash('Failed: ' + result.message, 'error');
-                mergeBtn.disabled = false;
-                mergeBtn.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
+    var mergeBtn = document.getElementById('mergeBtn');
+    if (mergeBtn) {
+        mergeBtn.addEventListener('click', async function() {
+            if (uploadedVideos.length < 2) {
+                showFlash('Need at least 2 videos', 'warning');
+                return;
             }
-        } catch (error) {
-            showFlash('Error starting merge', 'error');
-            mergeBtn.disabled = false;
-            mergeBtn.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
-        }
-    });
+            
+            var firstName = uploadedVideos[0].originalFileName;
+            var baseName = firstName.substring(0, firstName.lastIndexOf('.')) || firstName;
+            var fileName = baseName + '_merged';
+            
+            var btn = document.getElementById('mergeBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-pulse"></i> Starting Merge...';
+            
+            try {
+                var response = await fetch('/api/merge', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'fileName=' + encodeURIComponent(fileName)
+                });
+                var result = await response.json();
+                if (result.success) {
+                    currentMergeId = result.data;
+                    showFlash('Merge started! Processing your videos...', 'success');
+                    showProgressInterface();
+                    startStatusCheck();
+                } else {
+                    showFlash('Failed: ' + result.message, 'error');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
+                }
+            } catch (error) {
+                showFlash('Error starting merge', 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
+            }
+        });
+    }
     
-    document.getElementById('clearAllBtn')?.addEventListener('click', async function() {
-        if (!confirm('Clear all videos? This cannot be undone.')) return;
-        
-        // Stop all playing videos
-        var allVideos = document.querySelectorAll('video');
-        for (var i = 0; i < allVideos.length; i++) {
-            if (allVideos[i]) {
-                allVideos[i].pause();
-                allVideos[i].src = '';
-                allVideos[i].load();
-            }
-        }
-        
-        try {
-            await fetch('/api/clear', { method: 'POST' });
-            uploadedVideos = [];
+    var clearAllBtn = document.getElementById('clearAllBtn');
+    if (clearAllBtn) {
+        clearAllBtn.addEventListener('click', async function() {
+            if (!confirm('Clear all videos? This cannot be undone.')) return;
             
-            document.getElementById('videosContainer').innerHTML = '<div class="empty-state"><i class="fas fa-video" style="font-size:3rem; margin-bottom:1rem; display:block"></i><p>No videos uploaded yet. Upload some videos to get started!</p></div>';
-            document.getElementById('previewSection').innerHTML = '';
-            document.getElementById('previewSection').style.display = 'none';
-            document.getElementById('progressSection').innerHTML = '';
-            document.getElementById('progressSection').style.display = 'none';
-            document.getElementById('actionButtons').style.display = 'none';
-            document.getElementById('statsBar').style.display = 'none';
-            document.getElementById('uploadArea').style.display = 'block';
-            
-            if (statusCheckInterval) {
-                clearInterval(statusCheckInterval);
-                statusCheckInterval = null;
-            }
-            currentMergeId = null;
-            
-            var mergeBtn = document.getElementById('mergeBtn');
-            if (mergeBtn) {
-                mergeBtn.disabled = false;
-                mergeBtn.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
+            var allVideos = document.querySelectorAll('video');
+            for (var i = 0; i < allVideos.length; i++) {
+                if (allVideos[i]) {
+                    allVideos[i].pause();
+                    allVideos[i].src = '';
+                    allVideos[i].load();
+                }
             }
             
-            document.getElementById('flashMessageContainer').innerHTML = '';
-            
-            showFlash('All videos cleared', 'success');
-            
-            setTimeout(function() {
-                location.reload();
-            }, 1500);
-            
-        } catch (error) {
-            showFlash('Error clearing videos', 'error');
-        }
-    });
+            try {
+                await fetch('/api/clear', { method: 'POST' });
+                uploadedVideos = [];
+                
+                var videosContainer = document.getElementById('videosContainer');
+                if (videosContainer) {
+                    videosContainer.innerHTML = '<div class="empty-state"><i class="fas fa-video" style="font-size:3rem; margin-bottom:1rem; display:block"></i><p>No videos uploaded yet. Upload some videos to get started!</p></div>';
+                }
+                var previewSection = document.getElementById('previewSection');
+                if (previewSection) {
+                    previewSection.innerHTML = '';
+                    previewSection.style.display = 'none';
+                }
+                var progressSection = document.getElementById('progressSection');
+                if (progressSection) {
+                    progressSection.innerHTML = '';
+                    progressSection.style.display = 'none';
+                }
+                var actionDiv = document.getElementById('actionButtons');
+                if (actionDiv) actionDiv.style.display = 'none';
+                var statsBar = document.getElementById('statsBar');
+                if (statsBar) statsBar.style.display = 'none';
+                var uploadArea = document.getElementById('uploadArea');
+                if (uploadArea) uploadArea.style.display = 'block';
+                
+                if (statusCheckInterval) {
+                    clearInterval(statusCheckInterval);
+                    statusCheckInterval = null;
+                }
+                currentMergeId = null;
+                
+                var mergeButton = document.getElementById('mergeBtn');
+                if (mergeButton) {
+                    mergeButton.disabled = false;
+                    mergeButton.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
+                }
+                
+                var flashContainer = document.getElementById('flashMessageContainer');
+                if (flashContainer) flashContainer.innerHTML = '';
+                
+                showFlash('All videos cleared', 'success');
+                
+                setTimeout(function() { location.reload(); }, 1500);
+                
+            } catch (error) {
+                showFlash('Error clearing videos', 'error');
+            }
+        });
+    }
 
     function showProgressInterface() {
-        document.getElementById('uploadArea').style.display = 'none';
-        document.getElementById('actionButtons').style.display = 'none';
-        document.getElementById('statsBar').style.display = 'none';
-        document.getElementById('progressSection').style.display = 'block';
-        document.getElementById('progressSection').innerHTML = '<div class="progress-section">' +
-            '<div class="progress-circle">' +
-            '<svg class="progress-ring" width="120" height="120">' +
-            '<circle class="progress-bg" cx="60" cy="60" r="54"/>' +
-            '<circle class="progress-ring-circle" cx="60" cy="60" r="54"/>' +
-            '</svg>' +
-            '<div class="progress-percent">0%</div>' +
-            '</div>' +
-            '<h3><i class="fas fa-sync-alt fa-spin"></i> Merging Videos</h3>' +
-            '<p id="progressStatus">Processing...</p>' +
-            '<button onclick="cancelMerge()" class="btn btn-danger" style="margin-top:1rem"><i class="fas fa-stop"></i> Cancel Merge</button>' +
-            '</div>';
+        var uploadArea = document.getElementById('uploadArea');
+        var actionDiv = document.getElementById('actionButtons');
+        var statsBar = document.getElementById('statsBar');
+        var progressSection = document.getElementById('progressSection');
+        
+        if (uploadArea) uploadArea.style.display = 'none';
+        if (actionDiv) actionDiv.style.display = 'none';
+        if (statsBar) statsBar.style.display = 'none';
+        if (progressSection) {
+            progressSection.style.display = 'block';
+            progressSection.innerHTML = '<div class="progress-section">' +
+                '<div class="progress-circle">' +
+                '<svg class="progress-ring" width="120" height="120">' +
+                '<circle class="progress-bg" cx="60" cy="60" r="54"/>' +
+                '<circle class="progress-ring-circle" cx="60" cy="60" r="54"/>' +
+                '</svg>' +
+                '<div class="progress-percent">0%</div>' +
+                '</div>' +
+                '<h3><i class="fas fa-sync-alt fa-spin"></i> Merging Videos</h3>' +
+                '<p id="progressStatus">Processing...</p>' +
+                '<button onclick="cancelMerge()" class="btn btn-danger" style="margin-top:1rem"><i class="fas fa-stop"></i> Cancel Merge</button>' +
+                '</div>';
+        }
     }
 
     function startStatusCheck() {
@@ -838,28 +854,33 @@
     }
 
     function showCompletedInterface(mergeId) {
-        document.getElementById('progressSection').style.display = 'none';
-        document.getElementById('previewSection').style.display = 'block';
-        document.getElementById('previewSection').innerHTML = '<div class="preview-section">' +
-            '<div style="background: linear-gradient(135deg, #10b981, #059669); padding: 1rem; text-align: center;">' +
-            '<i class="fas fa-check-circle" style="font-size: 2rem; color: white;"></i>' +
-            '<h3 style="color: white; margin-top: 0.5rem;">Merge Completed Successfully!</h3>' +
-            '</div>' +
-            '<video class="preview-video" controls preload="metadata">' +
-            '<source src="/api/download?mergeId=' + mergeId + '" type="video/mp4">' +
-            '</video>' +
-            '<div class="preview-controls">' +
-            '<button onclick="downloadMergedVideo(\'' + mergeId + '\')" class="btn btn-secondary"><i class="fas fa-download"></i> Download Video</button>' +
-            '<button onclick="clearAllAndReset()" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Clear All</button>' +
-            '<button onclick="resetInterface()" class="btn btn-primary"><i class="fas fa-plus"></i> Merge More Videos</button>' +
-            '</div>' +
-            '</div>';
+        var progressSection = document.getElementById('progressSection');
+        var previewSection = document.getElementById('previewSection');
+        
+        if (progressSection) progressSection.style.display = 'none';
+        if (previewSection) {
+            previewSection.style.display = 'block';
+            previewSection.innerHTML = '<div class="preview-section">' +
+                '<div style="background: linear-gradient(135deg, #10b981, #059669); padding: 1rem; text-align: center;">' +
+                '<i class="fas fa-check-circle" style="font-size: 2rem; color: white;"></i>' +
+                '<h3 style="color: white; margin-top: 0.5rem;">Merge Completed Successfully!</h3>' +
+                '</div>' +
+                '<video class="preview-video" controls preload="metadata">' +
+                '<source src="/api/download?mergeId=' + mergeId + '" type="video/mp4">' +
+                '</video>' +
+                '<div class="preview-controls">' +
+                '<button onclick="downloadMergedVideo(\'' + mergeId + '\')" class="btn btn-secondary"><i class="fas fa-download"></i> Download Video</button>' +
+                '<button onclick="clearAllAndReset()" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Clear All</button>' +
+                '<button onclick="resetInterface()" class="btn btn-primary"><i class="fas fa-plus"></i> Merge More Videos</button>' +
+                '</div>' +
+                '</div>';
+        }
         showFlash('Merge completed successfully!', 'success');
         
-        var mergeBtn = document.getElementById('mergeBtn');
-        if (mergeBtn) {
-            mergeBtn.disabled = false;
-            mergeBtn.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
+        var mergeButton = document.getElementById('mergeBtn');
+        if (mergeButton) {
+            mergeButton.disabled = false;
+            mergeButton.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
         }
     }
 
@@ -872,15 +893,14 @@
         resetInterface();
         showFlash('Merge cancelled', 'warning');
         
-        var mergeBtn = document.getElementById('mergeBtn');
-        if (mergeBtn) {
-            mergeBtn.disabled = false;
-            mergeBtn.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
+        var mergeButton = document.getElementById('mergeBtn');
+        if (mergeButton) {
+            mergeButton.disabled = false;
+            mergeButton.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
         }
     }
 
     function clearAllAndReset() {
-        // Stop all playing videos
         var allVideos = document.querySelectorAll('video');
         for (var i = 0; i < allVideos.length; i++) {
             if (allVideos[i]) {
@@ -894,10 +914,7 @@
             uploadedVideos = [];
             resetInterface();
             showFlash('All videos cleared', 'success');
-            
-            setTimeout(function() {
-                location.reload();
-            }, 1500);
+            setTimeout(function() { location.reload(); }, 1500);
         }).catch(function(error) {
             showFlash('Error clearing videos', 'error');
         });
@@ -906,17 +923,25 @@
     function resetInterface() {
         currentMergeId = null;
         if (statusCheckInterval) clearInterval(statusCheckInterval);
-        document.getElementById('uploadArea').style.display = 'block';
-        document.getElementById('statsBar').style.display = uploadedVideos.length > 0 ? 'block' : 'none';
-        document.getElementById('actionButtons').style.display = uploadedVideos.length >= 2 ? 'block' : 'none';
-        document.getElementById('progressSection').style.display = 'none';
-        document.getElementById('previewSection').style.display = 'none';
+        
+        var uploadArea = document.getElementById('uploadArea');
+        var statsBar = document.getElementById('statsBar');
+        var actionDiv = document.getElementById('actionButtons');
+        var progressSection = document.getElementById('progressSection');
+        var previewSection = document.getElementById('previewSection');
+        
+        if (uploadArea) uploadArea.style.display = 'block';
+        if (statsBar) statsBar.style.display = uploadedVideos.length > 0 ? 'flex' : 'none';
+        if (actionDiv) actionDiv.style.display = uploadedVideos.length >= 2 ? 'block' : 'none';
+        if (progressSection) progressSection.style.display = 'none';
+        if (previewSection) previewSection.style.display = 'none';
+        
         loadVideos();
         
-        var mergeBtn = document.getElementById('mergeBtn');
-        if (mergeBtn) {
-            mergeBtn.disabled = false;
-            mergeBtn.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
+        var mergeButton = document.getElementById('mergeBtn');
+        if (mergeButton) {
+            mergeButton.disabled = false;
+            mergeButton.innerHTML = '<i class="fas fa-play"></i> Merge Videos';
         }
     }
 

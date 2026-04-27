@@ -34,19 +34,11 @@ ENV CATALINA_HOME=/usr/local/tomcat
 ENV JAVA_OPTS="-Xms256m -Xmx512m -Dfile.encoding=UTF-8"
 ENV FFMPEG_PATH=/usr/bin/ffmpeg
 
-# ===== ADD JSP COMPILATION DEBUG LOGGING HERE =====
-RUN echo 'org.apache.jasper.level = ALL' >> ${CATALINA_HOME}/conf/logging.properties
-RUN echo 'org.apache.jasper.compiler.level = ALL' >> ${CATALINA_HOME}/conf/logging.properties
-RUN echo 'org.apache.jasper.servlet.level = ALL' >> ${CATALINA_HOME}/conf/logging.properties
-RUN echo 'org.apache.jasper.compiler.JspRuntimeContext.level = ALL' >> ${CATALINA_HOME}/conf/logging.properties
-RUN echo 'org.apache.jasper.JspCompilationContext.level = ALL' >> ${CATALINA_HOME}/conf/logging.properties
-
-# Also enable catalina debug
-RUN echo 'org.apache.catalina.core.ContainerBase.level = ALL' >> ${CATALINA_HOME}/conf/logging.properties
-RUN echo 'org.apache.catalina.startup.HostConfig.level = ALL' >> ${CATALINA_HOME}/conf/logging.properties
-
 # Disable the shutdown port
 RUN sed -i 's/port="8005"/port="-1"/' ${CATALINA_HOME}/conf/server.xml
+
+# Disable auto-deployment scanning to stop continuous log messages
+RUN sed -i 's/autoDeploy="true"/autoDeploy="false"/' ${CATALINA_HOME}/conf/server.xml
 
 # Remove default ROOT app
 RUN rm -rf ${CATALINA_HOME}/webapps/*
