@@ -3,7 +3,8 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee 
          http://xmlns.jcp.org/xml/ns/javaee/web-app_4_0.xsd"
-         version="4.0">
+         version="4.0"
+         metadata-complete="false">
     
     <display-name>Video Merger Application</display-name>
     <description>Merge multiple videos into one without quality loss - Professional video merging tool</description>
@@ -14,8 +15,6 @@
     </welcome-file-list>
     
     <!-- ===== CLEAN URL MAPPINGS FOR JSPS ONLY ===== -->
-    <!-- NO servlet mappings for API endpoints - they use @WebServlet annotations -->
-    
     <servlet>
         <servlet-name>Home</servlet-name>
         <jsp-file>/index.jsp</jsp-file>
@@ -81,7 +80,6 @@
         <url-pattern>/error</url-pattern>
     </servlet-mapping>
     
-    <!-- Session configuration -->
     <session-config>
         <session-timeout>60</session-timeout>
         <cookie-config>
@@ -92,7 +90,6 @@
         <tracking-mode>COOKIE</tracking-mode>
     </session-config>
     
-    <!-- MIME type mappings -->
     <mime-mapping>
         <extension>mp4</extension>
         <mime-type>video/mp4</mime-type>
@@ -126,7 +123,6 @@
         <mime-type>video/x-m4v</mime-type>
     </mime-mapping>
     
-    <!-- Error pages -->
     <error-page>
         <error-code>400</error-code>
         <location>/error.jsp</location>
@@ -139,34 +135,18 @@
         <error-code>500</error-code>
         <location>/error.jsp</location>
     </error-page>
-    <error-page>
-        <exception-type>javax.servlet.ServletException</exception-type>
-        <location>/error.jsp</location>
-    </error-page>
-    <error-page>
-        <exception-type>java.lang.Throwable</exception-type>
-        <location>/error.jsp</location>
-    </error-page>
     
-    <!-- JSP configuration -->
     <jsp-config>
         <jsp-property-group>
             <url-pattern>*.jsp</url-pattern>
             <page-encoding>UTF-8</page-encoding>
             <trim-directive-whitespaces>true</trim-directive-whitespaces>
-            <el-ignored>false</el-ignored>
-            <scripting-invalid>false</scripting-invalid>
         </jsp-property-group>
     </jsp-config>
     
-    <!-- Context parameters -->
     <context-param>
         <param-name>maxFileSize</param-name>
         <param-value>2147483648</param-value>
-    </context-param>
-    <context-param>
-        <param-name>maxTotalSize</param-name>
-        <param-value>10737418240</param-value>
     </context-param>
     <context-param>
         <param-name>tempDir</param-name>
@@ -180,14 +160,4 @@
         <param-name>outputDir</param-name>
         <param-value>/data/videomerger/outputs</param-value>
     </context-param>
-    <context-param>
-        <param-name>cleanupHours</param-name>
-        <param-value>24</param-value>
-    </context-param>
-    
-    <!-- Listener for cleanup -->
-    <listener>
-        <listener-class>com.videomerger.listener.CleanupListener</listener-class>
-    </listener>
-    
 </web-app>
