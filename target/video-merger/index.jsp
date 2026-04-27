@@ -1,21 +1,14 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ include file="header.jsp" %>
 
-<!-- Flash Message Container - placed at top of main content -->
+<!-- Flash Message Container -->
 <div id="flashMessageContainer" style="position: fixed; top: 80px; right: 20px; z-index: 9999; max-width: 400px; width: calc(100% - 40px); pointer-events: none;"></div>
-
-<!-- Loading Overlay -->
-<div id="loadingOverlay" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); z-index: 10000; display: none; justify-content: center; align-items: center;">
-    <div style="background: white; padding: 2rem; border-radius: 20px; text-align: center;">
-        <div style="width: 50px; height: 50px; border: 4px solid #e2e8f0; border-top-color: #667eea; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 1rem;"></div>
-        <p>Processing...</p>
-    </div>
-</div>
 
 <style>
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes slideIn { to { transform: translateX(0); } }
     @keyframes fadeOut { to { opacity: 0; transform: translateX(100%); visibility: hidden; } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
     
     .flash-message {
         background: white;
@@ -37,71 +30,245 @@
     .flash-message.warning { border-left-color: #f59e0b; }
     .flash-message.info { border-left-color: #3b82f6; }
     
-    .main-content { max-width: 1200px; margin: 0 auto; padding: 2rem; }
-    .upload-area { background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.98) 100%); border-radius: 24px; padding: 3rem 2rem; text-align: center; border: 2px dashed #cbd5e0; transition: all 0.3s ease; cursor: pointer; margin-bottom: 2rem; }
-    .upload-area:hover, .upload-area.drag-over { border-color: #667eea; background: rgba(102,126,234,0.05); transform: translateY(-2px); }
+    .main-content { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+    
+    /* Upload Area */
+    .upload-area {
+        background: rgba(255,255,255,0.95);
+        border-radius: 28px;
+        padding: 3rem 2rem;
+        text-align: center;
+        border: 2px dashed #cbd5e0;
+        transition: all 0.3s ease;
+        cursor: pointer;
+        margin-bottom: 2rem;
+        backdrop-filter: blur(10px);
+    }
+    .upload-area:hover, .upload-area.drag-over { border-color: #667eea; background: rgba(102,126,234,0.1); transform: translateY(-2px); }
     .upload-icon { font-size: 4rem; color: #667eea; margin-bottom: 1rem; }
-    .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
-    .video-card { background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1); transition: all 0.3s ease; }
-    .video-card:hover { transform: translateY(-5px); box-shadow: 0 8px 30px rgba(102,126,234,0.2); }
-    .video-preview { position: relative; background: #000; aspect-ratio: 16/9; cursor: pointer; }
-    .video-preview video { width: 100%; height: 100%; object-fit: cover; }
-    .play-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; background: rgba(102,126,234,0.9); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem; transition: all 0.3s ease; opacity: 0; }
-    .video-preview:hover .play-overlay { opacity: 1; }
-    .video-info { padding: 1rem; }
-    .video-title { font-weight: 600; margin-bottom: 0.5rem; color: #1a1a2e; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .video-meta { font-size: 0.8rem; color: #666; display: flex; justify-content: space-between; margin-bottom: 1rem; }
-    .remove-video { background: #ef4444; color: white; border: none; padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; width: 100%; font-weight: 600; transition: all 0.3s ease; }
-    .remove-video:hover { background: #dc2626; transform: scale(0.98); }
-    .merge-section { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 24px; padding: 2rem; margin-top: 2rem; text-align: center; color: white; }
-    .merge-btn { background: white; color: #667eea; border: none; padding: 1rem 2rem; font-size: 1.1rem; font-weight: 700; border-radius: 50px; cursor: pointer; transition: all 0.3s ease; margin-top: 1rem; }
-    .merge-btn:hover { transform: scale(1.05); }
-    .progress-section { background: white; border-radius: 24px; padding: 2rem; text-align: center; }
-    .progress-circle { width: 120px; height: 120px; margin: 0 auto 1rem; position: relative; }
+    
+    /* Video Grid */
+    .video-grid { 
+        display: grid; 
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); 
+        gap: 1.5rem; 
+        margin-top: 2rem; 
+    }
+    .video-card {
+        background: white;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+        cursor: grab;
+    }
+    .video-card:active { cursor: grabbing; }
+    .video-card.dragging { opacity: 0.5; cursor: grabbing; }
+    .video-card.drag-over { transform: scale(1.02); box-shadow: 0 8px 30px rgba(102,126,234,0.3); }
+    .video-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(102,126,234,0.2); }
+    
+    .video-preview {
+        position: relative;
+        background: #000;
+        aspect-ratio: 16/9;
+    }
+    .video-preview video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .drag-handle {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(0,0,0,0.6);
+        color: white;
+        padding: 6px 10px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        cursor: grab;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .video-info {
+        padding: 1rem;
+        background: white;
+    }
+    .video-title {
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+        color: #1a1a2e;
+        font-size: 0.9rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .video-meta {
+        font-size: 0.75rem;
+        color: #666;
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.75rem;
+    }
+    .remove-video {
+        background: #ef4444;
+        color: white;
+        border: none;
+        padding: 0.5rem;
+        border-radius: 10px;
+        cursor: pointer;
+        width: 100%;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    .remove-video:hover { background: #dc2626; }
+    
+    /* Action Buttons */
+    .action-buttons {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin: 2rem 0;
+        flex-wrap: wrap;
+    }
+    .btn {
+        padding: 0.75rem 1.5rem;
+        border: none;
+        border-radius: 50px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 1rem;
+    }
+    .btn-primary { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(102,126,234,0.4); }
+    .btn-secondary { background: #10b981; color: white; }
+    .btn-secondary:hover { background: #059669; transform: translateY(-2px); }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-danger:hover { background: #dc2626; transform: translateY(-2px); }
+    .btn-outline { background: transparent; border: 2px solid white; color: white; }
+    .btn-outline:hover { background: white; color: #667eea; }
+    
+    /* Progress Section - Inline */
+    .progress-section {
+        background: white;
+        border-radius: 28px;
+        padding: 2rem;
+        margin-top: 2rem;
+        text-align: center;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .progress-circle {
+        width: 100px;
+        height: 100px;
+        margin: 0 auto 1rem;
+        position: relative;
+    }
     .progress-ring { transform: rotate(-90deg); }
-    .progress-ring-circle { fill: none; stroke: #667eea; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 339.292; stroke-dashoffset: 339.292; transition: stroke-dashoffset 0.3s ease; }
+    .progress-ring-circle {
+        fill: none;
+        stroke: #667eea;
+        stroke-width: 8;
+        stroke-linecap: round;
+        stroke-dasharray: 283;
+        stroke-dashoffset: 283;
+        transition: stroke-dashoffset 0.3s ease;
+    }
     .progress-bg { fill: none; stroke: #e2e8f0; stroke-width: 8; }
-    .progress-percent { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.5rem; font-weight: bold; color: #667eea; }
-    .preview-section { margin-top: 2rem; background: white; border-radius: 24px; overflow: hidden; }
-    .preview-video { width: 100%; max-height: 400px; background: #000; }
-    .download-btn { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; padding: 1rem 2rem; font-size: 1rem; font-weight: 600; border-radius: 8px; cursor: pointer; margin: 1rem; }
-    .empty-state { text-align: center; padding: 3rem; color: #999; }
-    @media (max-width: 768px) { .video-grid { grid-template-columns: 1fr; } .main-content { padding: 1rem; } }
+    .progress-percent {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #667eea;
+    }
+    
+    /* Preview Section */
+    .preview-section {
+        background: white;
+        border-radius: 28px;
+        overflow: hidden;
+        margin-top: 2rem;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .preview-video {
+        width: 100%;
+        max-height: 400px;
+        background: #000;
+    }
+    .preview-controls {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        padding: 1.5rem;
+        flex-wrap: wrap;
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 3rem;
+        color: white;
+        background: rgba(255,255,255,0.1);
+        border-radius: 28px;
+    }
+    
+    .section-title {
+        color: white;
+        margin-bottom: 1rem;
+        font-size: 1.25rem;
+        font-weight: 600;
+    }
+    
+    @media (max-width: 768px) {
+        .main-content { padding: 1rem; }
+        .video-grid { grid-template-columns: 1fr; }
+        .action-buttons { flex-direction: column; }
+        .btn { width: 100%; text-align: center; }
+    }
 </style>
 
 <div class="main-content">
-    <h1 style="color: white; text-align: center; margin-bottom: 2rem;">
+    <h1 style="color: white; text-align: center; margin-bottom: 2rem; font-size: clamp(1.5rem, 5vw, 2rem);">
         <i class="fas fa-cut"></i> Merge Videos Seamlessly
     </h1>
     
+    <!-- Upload Area -->
     <div id="uploadArea" class="upload-area" onclick="document.getElementById('fileInput').click()">
         <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
         <h3>Click or Drag & Drop Videos Here</h3>
         <p style="color: #666; margin-top: 0.5rem;">Supports MP4, AVI, MOV, MKV, WEBM (Up to 2GB each)</p>
-        <input type="file" id="fileInput" multiple accept="video/mp4,video/avi,video/quicktime,video/x-matroska,video/webm" style="display: none;">
+        <input type="file" id="fileInput" multiple accept="video/*" style="display: none;">
     </div>
     
+    <!-- Videos Container -->
     <div id="videosContainer"></div>
     
-    <div id="mergeSection" style="display: none;">
-        <div class="merge-section">
-            <i class="fas fa-object-group" style="font-size: 3rem;"></i>
-            <h2>Ready to Merge?</h2>
-            <p id="mergeInfo"></p>
-            <button id="mergeBtn" class="merge-btn"><i class="fas fa-play"></i> Start Merging</button>
+    <!-- Action Buttons -->
+    <div id="actionButtons" style="display: none;">
+        <div class="action-buttons">
+            <button id="mergeBtn" class="btn btn-primary"><i class="fas fa-play"></i> Merge Videos</button>
+            <button id="clearAllBtn" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Clear All</button>
         </div>
     </div>
     
+    <!-- Progress Section (Inline) -->
     <div id="progressSection" style="display: none;"></div>
+    
+    <!-- Preview Section -->
     <div id="previewSection" style="display: none;"></div>
 </div>
 
 <script>
-    let currentMergeId = null;
-    let statusCheckInterval = null;
-    let uploadedVideos = [];
+    var currentMergeId = null;
+    var statusCheckInterval = null;
+    var uploadedVideos = [];
+    var dragSourceIndex = null;
 
-    // Flash Message Functions
+    // Flash Message
     function showFlash(message, type, duration) {
         type = type || 'info';
         duration = duration || 5000;
@@ -139,11 +306,6 @@
         return div.innerHTML;
     }
 
-    function showLoading(show) {
-        var overlay = document.getElementById('loadingOverlay');
-        overlay.style.display = show ? 'flex' : 'none';
-    }
-
     document.addEventListener('DOMContentLoaded', function() {
         loadVideos();
         setupDragAndDrop();
@@ -175,7 +337,7 @@
             showFlash('Please select valid video files', 'warning');
             return;
         }
-        showLoading(true);
+        
         for (var i = 0; i < videoFiles.length; i++) {
             var file = videoFiles[i];
             var formData = new FormData();
@@ -193,7 +355,6 @@
                 showFlash('Error uploading ' + file.name, 'error');
             }
         }
-        showLoading(false);
     }
 
     async function loadVideos() {
@@ -202,19 +363,13 @@
             var result = await response.json();
             if (result.success && result.data) {
                 uploadedVideos = result.data;
-                renderVideos(result.data);
-                var mergeSection = document.getElementById('mergeSection');
+                renderVideos(uploadedVideos);
+                
+                var actionDiv = document.getElementById('actionButtons');
                 if (uploadedVideos.length >= 2) {
-                    mergeSection.style.display = 'block';
-                    var totalSize = 0;
-                    var totalDuration = 0;
-                    for (var i = 0; i < uploadedVideos.length; i++) {
-                        totalSize += uploadedVideos[i].fileSize;
-                        totalDuration += (uploadedVideos[i].duration || 0);
-                    }
-                    document.getElementById('mergeInfo').innerHTML = '<i class="fas fa-layer-group"></i> ' + uploadedVideos.length + ' videos selected<br><small>Total: ' + formatBytes(totalSize) + ' • ' + formatDuration(totalDuration) + '</small>';
+                    actionDiv.style.display = 'block';
                 } else {
-                    mergeSection.style.display = 'none';
+                    actionDiv.style.display = 'none';
                 }
             }
         } catch (error) {
@@ -225,67 +380,120 @@
     function renderVideos(videos) {
         var container = document.getElementById('videosContainer');
         if (videos.length === 0) {
-            container.innerHTML = '<div class="empty-state"><i class="fas fa-video" style="font-size:3rem"></i><p>No videos uploaded yet.</p></div>';
+            container.innerHTML = '<div class="empty-state"><i class="fas fa-video" style="font-size:3rem; margin-bottom:1rem; display:block"></i><p>No videos uploaded yet. Upload some videos to get started!</p></div>';
             return;
         }
-        var html = '<h2 style="color:white">Uploaded Videos (' + videos.length + ')</h2><div class="video-grid">';
+        
+        var html = '<h2 class="section-title"><i class="fas fa-list"></i> Uploaded Videos <span style="font-size:0.8rem;">(Drag to reorder)</span></h2><div class="video-grid" id="videoGrid">';
         for (var i = 0; i < videos.length; i++) {
             var v = videos[i];
-            html += '<div class="video-card">' +
-                '<div class="video-preview" onclick="playVideo(\'' + v.id + '\')">' +
-                '<video><source src="/api/upload/' + v.id + '" type="video/mp4"></video>' +
-                '<div class="play-overlay"><i class="fas fa-play"></i></div>' +
+            html += '<div class="video-card" data-index="' + i + '" draggable="true">' +
+                '<div class="video-preview">' +
+                '<div class="drag-handle"><i class="fas fa-grip-vertical"></i> Drag</div>' +
+                '<video controls preload="metadata">' +
+                '<source src="/api/upload/' + v.id + '" type="video/mp4">' +
+                '</video>' +
                 '</div>' +
                 '<div class="video-info">' +
-                '<div class="video-title">' + escapeHtml(v.originalFileName) + '</div>' +
-                '<div class="video-meta">' +
-                '<span>' + formatBytes(v.fileSize) + '</span>' +
-                '<span>' + (v.duration ? formatDuration(v.duration) : 'Unknown') + '</span>' +
+                '<div class="video-title" title="' + escapeHtml(v.originalFileName) + '">' +
+                '<i class="fas fa-file-video"></i> ' + (v.originalFileName.length > 35 ? v.originalFileName.substring(0, 32) + '...' : v.originalFileName) +
                 '</div>' +
-                '<button class="remove-video" onclick="removeVideo(\'' + v.id + '\')"><i class="fas fa-trash"></i> Remove</button>' +
+                '<div class="video-meta">' +
+                '<span><i class="fas fa-database"></i> ' + formatBytes(v.fileSize) + '</span>' +
+                '<span><i class="fas fa-clock"></i> ' + (v.duration ? formatDuration(v.duration) : 'Unknown') + '</span>' +
+                '</div>' +
+                '<button class="remove-video" onclick="removeVideo(\'' + v.id + '\', ' + i + ')"><i class="fas fa-trash"></i> Remove</button>' +
                 '</div>' +
                 '</div>';
         }
         html += '</div>';
         container.innerHTML = html;
+        
+        // Setup drag and drop events
+        var cards = document.querySelectorAll('.video-card');
+        cards.forEach(function(card) {
+            card.addEventListener('dragstart', handleDragStart);
+            card.addEventListener('dragover', handleDragOver);
+            card.addEventListener('drop', handleDrop);
+            card.addEventListener('dragend', handleDragEnd);
+        });
+    }
+    
+    function handleDragStart(e) {
+        dragSourceIndex = parseInt(e.target.closest('.video-card').getAttribute('data-index'));
+        e.target.closest('.video-card').classList.add('dragging');
+    }
+    
+    function handleDragOver(e) {
+        e.preventDefault();
+        var targetCard = e.target.closest('.video-card');
+        if (targetCard && targetCard.getAttribute('data-index') != dragSourceIndex) {
+            targetCard.classList.add('drag-over');
+        }
+    }
+    
+    function handleDrop(e) {
+        e.preventDefault();
+        var targetCard = e.target.closest('.video-card');
+        if (targetCard) {
+            var targetIndex = parseInt(targetCard.getAttribute('data-index'));
+            if (dragSourceIndex !== null && dragSourceIndex !== targetIndex) {
+                reorderVideos(dragSourceIndex, targetIndex);
+            }
+        }
+    }
+    
+    function handleDragEnd(e) {
+        document.querySelectorAll('.video-card').forEach(function(card) {
+            card.classList.remove('dragging', 'drag-over');
+        });
+        dragSourceIndex = null;
+    }
+    
+    function reorderVideos(fromIndex, toIndex) {
+        var reordered = [...uploadedVideos];
+        var moved = reordered[fromIndex];
+        reordered.splice(fromIndex, 1);
+        reordered.splice(toIndex, 0, moved);
+        uploadedVideos = reordered;
+        renderVideos(uploadedVideos);
+        showFlash('Video order updated', 'success');
     }
 
-    window.playVideo = function(videoId) {
-        var modal = document.createElement('div');
-        modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.9);z-index:10001;display:flex;justify-content:center;align-items:center;cursor:pointer';
-        var video = document.createElement('video');
-        video.controls = true;
-        video.autoplay = true;
-        video.style.maxWidth = '90%';
-        video.style.maxHeight = '90%';
-        video.src = '/api/upload/' + videoId;
-        modal.appendChild(video);
-        modal.onclick = function() { modal.remove(); };
-        document.body.appendChild(modal);
-    };
-
-    window.removeVideo = async function(videoId) {
+    async function removeVideo(videoId, index) {
         if (!confirm('Remove this video?')) return;
         try {
             var response = await fetch('/api/upload/' + videoId, { method: 'DELETE' });
             if (response.ok) {
+                uploadedVideos.splice(index, 1);
+                renderVideos(uploadedVideos);
                 showFlash('Video removed', 'success');
-                await loadVideos();
+                
+                var actionDiv = document.getElementById('actionButtons');
+                if (uploadedVideos.length >= 2) {
+                    actionDiv.style.display = 'block';
+                } else {
+                    actionDiv.style.display = 'none';
+                }
             } else {
                 showFlash('Failed to remove', 'error');
             }
         } catch (error) {
             showFlash('Error removing video', 'error');
         }
-    };
+    }
 
     document.getElementById('mergeBtn')?.addEventListener('click', async function() {
         if (uploadedVideos.length < 2) {
             showFlash('Need at least 2 videos', 'warning');
             return;
         }
-        var fileName = prompt('Enter output file name:', 'merged_video');
-        if (!fileName) return;
+        
+        // Auto-generate filename from first video name
+        var firstName = uploadedVideos[0].originalFileName;
+        var baseName = firstName.substring(0, firstName.lastIndexOf('.')) || firstName;
+        var fileName = baseName + '_merged';
+        
         showLoading(true);
         try {
             var response = await fetch('/api/merge', {
@@ -296,7 +504,7 @@
             var result = await response.json();
             if (result.success) {
                 currentMergeId = result.data;
-                showFlash('Merge started!', 'success');
+                showFlash('Merge started! Processing your videos...', 'success');
                 showProgressInterface();
                 startStatusCheck();
             } else {
@@ -308,22 +516,42 @@
             showLoading(false);
         }
     });
+    
+    document.getElementById('clearAllBtn')?.addEventListener('click', async function() {
+        if (!confirm('Clear all videos? This cannot be undone.')) return;
+        try {
+            await fetch('/api/clear', { method: 'POST' });
+            uploadedVideos = [];
+            renderVideos(uploadedVideos);
+            document.getElementById('actionButtons').style.display = 'none';
+            document.getElementById('previewSection').style.display = 'none';
+            document.getElementById('progressSection').style.display = 'none';
+            document.getElementById('uploadArea').style.display = 'block';
+            showFlash('All videos cleared', 'success');
+        } catch (error) {
+            showFlash('Error clearing videos', 'error');
+        }
+    });
+
+    function showLoading(show) {
+        // No fullscreen overlay - inline progress handles this
+    }
 
     function showProgressInterface() {
         document.getElementById('uploadArea').style.display = 'none';
-        document.getElementById('mergeSection').style.display = 'none';
+        document.getElementById('actionButtons').style.display = 'none';
         document.getElementById('progressSection').style.display = 'block';
         document.getElementById('progressSection').innerHTML = '<div class="progress-section">' +
             '<div class="progress-circle">' +
-            '<svg class="progress-ring" width="120" height="120">' +
-            '<circle class="progress-bg" cx="60" cy="60" r="54"/>' +
-            '<circle class="progress-ring-circle" cx="60" cy="60" r="54"/>' +
+            '<svg class="progress-ring" width="100" height="100">' +
+            '<circle class="progress-bg" cx="50" cy="50" r="45"/>' +
+            '<circle class="progress-ring-circle" cx="50" cy="50" r="45"/>' +
             '</svg>' +
             '<div class="progress-percent">0%</div>' +
             '</div>' +
             '<h3><i class="fas fa-sync-alt fa-spin"></i> Merging Videos</h3>' +
             '<p id="progressStatus">Processing...</p>' +
-            '<button onclick="cancelMerge()" class="merge-btn" style="background:#ef4444;color:white">Cancel</button>' +
+            '<button onclick="cancelMerge()" class="btn btn-danger" style="margin-top:1rem"><i class="fas fa-stop"></i> Cancel Merge</button>' +
             '</div>';
     }
 
@@ -339,10 +567,10 @@
                     updateProgress(status.progress || 0);
                     if (status.status === 'COMPLETED') {
                         clearInterval(statusCheckInterval);
-                        showPreviewInterface(status.mergeId);
+                        showCompletedInterface(status.mergeId);
                     } else if (status.status === 'FAILED') {
                         clearInterval(statusCheckInterval);
-                        showFlash('Merge failed', 'error');
+                        showFlash('Merge failed: ' + (status.errorMessage || 'Unknown error'), 'error');
                         resetInterface();
                     }
                 }
@@ -356,7 +584,7 @@
         var circle = document.querySelector('.progress-ring-circle');
         var percentText = document.querySelector('.progress-percent');
         if (circle && percentText) {
-            var radius = 54;
+            var radius = 45;
             var circumference = 2 * Math.PI * radius;
             var offset = circumference - (percent / 100) * circumference;
             circle.style.strokeDasharray = circumference + ' ' + circumference;
@@ -365,45 +593,59 @@
         }
         var statusText = document.getElementById('progressStatus');
         if (statusText) {
-            if (percent < 30) statusText.innerHTML = '<i class="fas fa-film"></i> Analyzing...';
-            else if (percent < 70) statusText.innerHTML = '<i class="fas fa-code-branch"></i> Merging...';
-            else statusText.innerHTML = '<i class="fas fa-check-circle"></i> Finalizing...';
+            if (percent < 30) statusText.innerHTML = '<i class="fas fa-film"></i> Analyzing videos...';
+            else if (percent < 70) statusText.innerHTML = '<i class="fas fa-code-branch"></i> Merging streams...';
+            else if (percent < 100) statusText.innerHTML = '<i class="fas fa-check-circle"></i> Finalizing...';
         }
     }
 
-    async function showPreviewInterface(mergeId) {
+    function showCompletedInterface(mergeId) {
+        document.getElementById('progressSection').style.display = 'none';
         document.getElementById('previewSection').style.display = 'block';
         document.getElementById('previewSection').innerHTML = '<div class="preview-section">' +
-            '<video class="preview-video" controls autoplay>' +
+            '<div style="background: linear-gradient(135deg, #10b981, #059669); padding: 1rem; text-align: center;">' +
+            '<i class="fas fa-check-circle" style="font-size: 2rem; color: white;"></i>' +
+            '<h3 style="color: white; margin-top: 0.5rem;">Merge Completed Successfully!</h3>' +
+            '</div>' +
+            '<video class="preview-video" controls preload="metadata">' +
             '<source src="/api/download?mergeId=' + mergeId + '" type="video/mp4">' +
             '</video>' +
-            '<div style="text-align:center;padding:1rem">' +
-            '<button onclick="downloadMergedVideo(\'' + mergeId + '\')" class="download-btn"><i class="fas fa-download"></i> Download</button>' +
-            '<button onclick="resetInterface()" class="merge-btn" style="background:#667eea;color:white">Merge More</button>' +
+            '<div class="preview-controls">' +
+            '<button onclick="downloadMergedVideo(\'' + mergeId + '\')" class="btn btn-secondary"><i class="fas fa-download"></i> Download Video</button>' +
+            '<button onclick="clearAllAndReset()" class="btn btn-danger"><i class="fas fa-trash-alt"></i> Clear All</button>' +
+            '<button onclick="resetInterface()" class="btn btn-primary"><i class="fas fa-plus"></i> Merge More Videos</button>' +
             '</div>' +
             '</div>';
-        showFlash('Merge completed!', 'success');
+        showFlash('Merge completed successfully!', 'success');
     }
 
-    window.downloadMergedVideo = function(mergeId) {
+    function downloadMergedVideo(mergeId) {
         window.location.href = '/api/download?mergeId=' + mergeId;
-    };
+    }
 
-    window.cancelMerge = function() {
+    function cancelMerge() {
         if (statusCheckInterval) clearInterval(statusCheckInterval);
         resetInterface();
         showFlash('Merge cancelled', 'warning');
-    };
+    }
 
-    window.resetInterface = function() {
+    function clearAllAndReset() {
+        fetch('/api/clear', { method: 'POST' }).then(function() {
+            uploadedVideos = [];
+            resetInterface();
+            showFlash('All videos cleared', 'success');
+        });
+    }
+
+    function resetInterface() {
         currentMergeId = null;
         if (statusCheckInterval) clearInterval(statusCheckInterval);
         document.getElementById('uploadArea').style.display = 'block';
-        document.getElementById('mergeSection').style.display = (uploadedVideos.length >= 2) ? 'block' : 'none';
+        document.getElementById('actionButtons').style.display = uploadedVideos.length >= 2 ? 'block' : 'none';
         document.getElementById('progressSection').style.display = 'none';
         document.getElementById('previewSection').style.display = 'none';
         loadVideos();
-    };
+    }
 
     function formatBytes(bytes) {
         if (bytes === 0) return '0 Bytes';
