@@ -167,7 +167,7 @@
         cursor: not-allowed;
     }
     
-    /* Progress Section (Replaces Upload Area During Merge) */
+    /* Progress Section */
     .progress-section {
         background: white;
         border-radius: 24px;
@@ -213,7 +213,7 @@
         color: #667eea;
     }
     
-    /* Preview Merged Video Section */
+    /* Preview Section */
     .preview-section {
         margin-top: 2rem;
         background: white;
@@ -250,16 +250,6 @@
         text-align: center;
         padding: 3rem;
         color: #999;
-    }
-    
-    /* Animation for merging */
-    @keyframes pulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.05); }
-    }
-    
-    .pulse-animation {
-        animation: pulse 1s ease-in-out infinite;
     }
     
     @media (max-width: 768px) {
@@ -303,20 +293,18 @@
         </div>
     </div>
     
-    <!-- Progress Section (hidden initially) -->
+    <!-- Progress Section -->
     <div id="progressSection" style="display: none;"></div>
     
-    <!-- Preview Section (hidden initially) -->
+    <!-- Preview Section -->
     <div id="previewSection" style="display: none;"></div>
 </div>
 
 <script>
-    let currentSessionId = null;
     let currentMergeId = null;
     let statusCheckInterval = null;
     let uploadedVideos = [];
     
-    // Load videos on page load
     document.addEventListener('DOMContentLoaded', function() {
         loadVideos();
         setupDragAndDrop();
@@ -343,7 +331,7 @@
         
         document.getElementById('fileInput').addEventListener('change', (e) => {
             uploadFiles(Array.from(e.target.files));
-            e.target.value = ''; // Reset input
+            e.target.value = '';
         });
     }
     
@@ -362,7 +350,7 @@
             formData.append('video', file);
             
             try {
-                const response = await fetch('/video-merger/api/upload', {
+                const response = await fetch('/api/upload', {
                     method: 'POST',
                     body: formData
                 });
@@ -385,14 +373,13 @@
     
     async function loadVideos() {
         try {
-            const response = await fetch('/video-merger/api/upload');
+            const response = await fetch('/api/upload');
             const result = await response.json();
             
             if (result.success && result.data) {
                 uploadedVideos = result.data;
                 renderVideos(result.data);
                 
-                // Show/hide merge section
                 const mergeSection = document.getElementById('mergeSection');
                 if (uploadedVideos.length >= 2) {
                     mergeSection.style.display = 'block';
@@ -431,7 +418,7 @@
                     <div class="video-card" data-id="${video.id}">
                         <div class="video-preview" onclick="playVideo('${video.filePath}')">
                             <video>
-                                <source src="/video-merager/temp-preview?path=${encodeURIComponent(video.filePath)}" type="video/mp4">
+                                <source src="/api/preview?path=${encodeURIComponent(video.filePath)}" type="video/mp4">
                             </video>
                             <div class="play-overlay">
                                 <i class="fas fa-play"></i>
@@ -457,7 +444,6 @@
     }
     
     window.playVideo = function(filePath) {
-        // Create modal video player
         const modal = document.createElement('div');
         modal.style.cssText = `
             position: fixed;
@@ -479,9 +465,7 @@
         video.style.maxWidth = '90%';
         video.style.maxHeight = '90%';
         video.style.borderRadius = '8px';
-        
-        // Need a servlet to serve video files securely
-        video.src = '/video-merger/api/preview?path=' + encodeURIComponent(filePath);
+        video.src = '/api/preview?path=' + encodeURIComponent(filePath);
         
         modal.appendChild(video);
         modal.onclick = () => modal.remove();
@@ -492,7 +476,7 @@
         if (!confirm('Remove this video?')) return;
         
         try {
-            const response = await fetch(`/video-merger/api/upload/${videoId}`, {
+            const response = await fetch(`/api/upload/${videoId}`, {
                 method: 'DELETE'
             });
             
@@ -517,7 +501,7 @@
         showLoading(true);
         
         try {
-            const response = await fetch('/video-merger/api/merge', {
+            const response = await fetch('/api/merge', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
@@ -543,7 +527,6 @@
     });
     
     function showProgressInterface() {
-        // Hide upload area and merge section
         document.getElementById('uploadArea').style.display = 'none';
         document.getElementById('mergeSection').style.display = 'none';
         
@@ -574,7 +557,7 @@
             if (!currentMergeId) return;
             
             try {
-                const response = await fetch(`/video-merger/api/status?mergeId=${currentMergeId}`);
+                const response = await fetch(`/api/status?mergeId=${currentMergeId}`);
                 const result = await response.json();
                 
                 if (result.success && result.data) {
@@ -619,7 +602,7 @@
     
     async function showPreviewInterface(mergeId) {
         try {
-            const response = await fetch(`/video-merger/api/status?mergeId=${mergeId}`);
+            const response = await fetch(`/api/status?mergeId=${mergeId}`);
             const result = await response.json();
             
             if (result.success && result.data && result.data.status === 'COMPLETED') {
@@ -628,7 +611,7 @@
                 previewSection.innerHTML = `
                     <div class="preview-section">
                         <video class="preview-video" controls>
-                            <source src="/video-merger/api/download?mergeId=${mergeId}" type="video/mp4">
+                            <source src="/api/download?mergeId=${mergeId}" type="video/mp4">
                         </video>
                         <div style="text-align: center; padding: 1rem;">
                             <button onclick="downloadMergedVideo('${mergeId}')" class="download-btn">
@@ -649,7 +632,7 @@
     }
     
     window.downloadMergedVideo = function(mergeId) {
-        window.location.href = `/video-merger/api/download?mergeId=${mergeId}`;
+        window.location.href = `/api/download?mergeId=${mergeId}`;
     };
     
     window.cancelMerge = function() {
