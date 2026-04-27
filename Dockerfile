@@ -34,7 +34,7 @@ ENV CATALINA_HOME=/usr/local/tomcat
 ENV JAVA_OPTS="-Xms256m -Xmx512m -Dfile.encoding=UTF-8"
 ENV FFMPEG_PATH=/usr/bin/ffmpeg
 
-# Disable the shutdown port (THIS IS THE KEY - same as working example)
+# Disable the shutdown port
 RUN sed -i 's/port="8005"/port="-1"/' ${CATALINA_HOME}/conf/server.xml
 
 # Remove default ROOT app

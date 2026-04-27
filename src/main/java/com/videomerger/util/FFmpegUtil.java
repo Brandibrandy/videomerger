@@ -7,18 +7,22 @@ import java.util.regex.Pattern;
 
 public class FFmpegUtil {
     
-    private static final String FFMPEG_PATH = getFFmpegPath();
+    private static String ffmpegPath = null;
     
-    private static String getFFmpegPath() {
+    private static synchronized String getFFmpegPath() {
+        if (ffmpegPath != null) {
+            return ffmpegPath;
+        }
+        
         String envPath = System.getenv("FFMPEG_PATH");
         if (envPath != null && new File(envPath).exists()) {
-            return envPath;
+            ffmpegPath = envPath;
+            return ffmpegPath;
         }
         
         String[] commonPaths = {
             "/usr/bin/ffmpeg",
             "/usr/local/bin/ffmpeg",
-            "C:\\ffmpeg\\bin\\ffmpeg.exe",
             "ffmpeg"
         };
         
@@ -26,21 +30,25 @@ public class FFmpegUtil {
             try {
                 ProcessBuilder pb = new ProcessBuilder(path, "-version");
                 Process p = pb.start();
-                if (p.waitFor() == 0) {
-                    return path;
+                int exitCode = p.waitFor();
+                if (exitCode == 0) {
+                    ffmpegPath = path;
+                    return ffmpegPath;
                 }
             } catch (Exception e) {
-                // Continue
+                System.err.println("FFmpeg not found at: " + path + " - " + e.getMessage());
             }
         }
         
-        return "ffmpeg";
+        ffmpegPath = "ffmpeg";
+        return ffmpegPath;
     }
     
     public static Map<String, Object> getVideoInfo(String filePath) throws IOException, InterruptedException {
+        String path = getFFmpegPath();
         Map<String, Object> info = new HashMap<>();
         
-        List<String> command = Arrays.asList(FFMPEG_PATH, "-i", filePath);
+        List<String> command = Arrays.asList(path, "-i", filePath);
         
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.redirectErrorStream(true);
@@ -89,11 +97,12 @@ public class FFmpegUtil {
     
     public static boolean mergeVideos(List<String> videoPaths, String outputPath, 
                                       ProgressCallback callback) throws IOException, InterruptedException {
+        String path = getFFmpegPath();
         String fileListPath = createFileList(videoPaths);
         
         try {
             List<String> command = new ArrayList<>();
-            command.add(FFMPEG_PATH);
+            command.add(path);
             command.add("-f");
             command.add("concat");
             command.add("-safe");
@@ -150,7 +159,8 @@ public class FFmpegUtil {
     }
     
     public static boolean validateVideo(String filePath) throws IOException, InterruptedException {
-        List<String> command = Arrays.asList(FFMPEG_PATH, "-v", "error", "-i", filePath, "-f", "null", "-");
+        String path = getFFmpegPath();
+        List<String> command = Arrays.asList(path, "-v", "error", "-i", filePath, "-f", "null", "-");
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.redirectErrorStream(true);
         Process process = pb.start();
@@ -167,7 +177,6 @@ public class FFmpegUtil {
         return error.length() == 0;
     }
     
-    // Simple callback interface with only one method
     public interface ProgressCallback {
         void onProgress(String progressInfo);
     }
