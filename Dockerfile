@@ -1,53 +1,39 @@
 # Simple single-stage Dockerfile for Video Merger
 FROM tomcat:9.0-jdk11-openjdk-slim
 
-# Install FFmpeg, Maven, and dependencies
+# Install FFmpeg and Maven
 RUN apt-get update && \
     apt-get install -y \
         ffmpeg \
         curl \
         maven \
         && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
+    apt-get clean
 
-# Set working directory
 WORKDIR /app
 
-# Copy Maven project files
+# Copy and build
 COPY pom.xml .
-
-# Download dependencies
 RUN mvn dependency:go-offline -B
-
-# Copy source code
 COPY src ./src
 COPY src/main/webapp ./src/main/webapp
-
-# Build the WAR file
 RUN mvn clean package -DskipTests
 
-# Remove default Tomcat ROOT app
+# Deploy WAR
 RUN rm -rf /usr/local/tomcat/webapps/*
-
-# Copy built WAR to Tomcat webapps
 RUN cp /app/target/video-merger.war /usr/local/tomcat/webapps/ROOT.war
 
-# Create directories for video processing
+# Create directories
 RUN mkdir -p /tmp/videomerger/uploads && \
     mkdir -p /tmp/videomerger/outputs && \
     mkdir -p /tmp/videomerger/temp && \
     chmod -R 777 /tmp/videomerger
 
-# DO NOT disable shutdown port - keep default for Render.com
-# Remove this line: RUN sed -i 's/port="8005"/port="-1"/' ...
+# IMPORTANT: Configure Tomcat for Render.com - use same port for shutdown
+RUN sed -i 's/port="8005"/port="8080"/' /usr/local/tomcat/conf/server.xml && \
+    sed -i 's/shutdown="SHUTDOWN"/shutdown="STOP"/' /usr/local/tomcat/conf/server.xml
 
-# Set environment variables
-ENV JAVA_OPTS="-Xms256m -Xmx512m -Dfile.encoding=UTF-8"
-ENV FFMPEG_PATH=/usr/bin/ffmpeg
-
-# Expose port
+ENV JAVA_OPTS="-Xms256m -Xmx512m"
 EXPOSE 8080
 
-# Start Tomcat
 CMD ["catalina.sh", "run"]
