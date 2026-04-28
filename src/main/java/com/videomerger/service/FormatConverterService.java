@@ -32,6 +32,8 @@ public class FormatConverterService {
         int targetHeight = detectTargetHeight(videos);
         double targetFramerate = detectTargetFramerate(videos);
         
+        LOGGER.info("Target standards: " + targetWidth + "x" + targetHeight + ", " + targetFramerate + "fps, codec: " + targetCodec);
+        
         for (int i = 0; i < videos.size(); i++) {
             VideoFile video = videos.get(i);
             ConversionTask task = new ConversionTask();
@@ -40,37 +42,54 @@ public class FormatConverterService {
             task.needsCodecConvert = false;
             task.needsFramerateAdjust = false;
             
-            // Check codec compatibility
-            if (!video.getCodec().equalsIgnoreCase(targetCodec)) {
-                task.needsCodecConvert = true;
-                task.targetCodec = targetCodec;
-                task.reason = "Codec mismatch: " + video.getCodec() + " vs " + targetCodec;
+            int videoWidth = video.getWidth();
+            int videoHeight = video.getHeight();
+            double videoFramerate = video.getFramerate();
+            String videoCodec = video.getCodec();
+            
+            // Check if video info is valid (if not, assume conversion needed)
+            if (videoWidth <= 0 || videoHeight <= 0) {
+                task.needsResolutionScale = true;
+                task.targetWidth = targetWidth;
+                task.targetHeight = targetHeight;
+                task.reason = "Invalid resolution detected";
             }
             
             // Check resolution compatibility
-            if (video.getWidth() != targetWidth || video.getHeight() != targetHeight) {
+            if (videoWidth != targetWidth || videoHeight != targetHeight) {
                 task.needsResolutionScale = true;
                 task.targetWidth = targetWidth;
                 task.targetHeight = targetHeight;
                 if (task.reason == null) {
-                    task.reason = "Resolution mismatch: " + video.getWidth() + "x" + video.getHeight() + " vs " + targetWidth + "x" + targetHeight;
+                    task.reason = "Resolution mismatch: " + videoWidth + "x" + videoHeight + " vs " + targetWidth + "x" + targetHeight;
                 } else {
                     task.reason += ", Resolution mismatch";
                 }
             }
             
+            // Check codec compatibility
+            if (videoCodec != null && !videoCodec.equalsIgnoreCase(targetCodec)) {
+                task.needsCodecConvert = true;
+                task.targetCodec = targetCodec;
+                if (task.reason == null) {
+                    task.reason = "Codec mismatch: " + videoCodec + " vs " + targetCodec;
+                } else {
+                    task.reason += ", Codec mismatch";
+                }
+            }
+            
             // Check framerate compatibility
-            if (Math.abs(video.getFramerate() - targetFramerate) > 0.1) {
+            if (Math.abs(videoFramerate - targetFramerate) > 0.1) {
                 task.needsFramerateAdjust = true;
                 task.targetFramerate = targetFramerate;
                 if (task.reason == null) {
-                    task.reason = "Framerate mismatch: " + video.getFramerate() + " vs " + targetFramerate;
+                    task.reason = "Framerate mismatch: " + videoFramerate + " vs " + targetFramerate;
                 } else {
                     task.reason += ", Framerate mismatch";
                 }
             }
             
-            if (task.needsCodecConvert || task.needsResolutionScale || task.needsFramerateAdjust) {
+            if (task.needsResolutionScale || task.needsCodecConvert || task.needsFramerateAdjust) {
                 tasks.add(task);
                 LOGGER.info("Video needs conversion: " + video.getOriginalFileName() + " - " + task.reason);
             }
@@ -84,7 +103,7 @@ public class FormatConverterService {
         Map<String, Integer> codecCount = new HashMap<>();
         for (VideoFile video : videos) {
             String codec = video.getCodec();
-            if (codec != null) {
+            if (codec != null && !codec.equals("unknown")) {
                 codecCount.put(codec.toLowerCase(), codecCount.getOrDefault(codec.toLowerCase(), 0) + 1);
             }
         }
@@ -109,28 +128,41 @@ public class FormatConverterService {
     private int detectTargetWidth(List<VideoFile> videos) {
         int maxWidth = 0;
         for (VideoFile video : videos) {
-            if (video.getWidth() > maxWidth) {
-                maxWidth = video.getWidth();
+            int width = video.getWidth();
+            if (width > 0 && width > maxWidth) {
+                maxWidth = width;
             }
         }
+        // If no valid width found, use default 1280
+        if (maxWidth == 0) {
+            maxWidth = 1280;
+        }
+        // Ensure width is even (required for some codecs)
         return maxWidth % 2 == 0 ? maxWidth : maxWidth + 1;
     }
     
     private int detectTargetHeight(List<VideoFile> videos) {
         int maxHeight = 0;
         for (VideoFile video : videos) {
-            if (video.getHeight() > maxHeight) {
-                maxHeight = video.getHeight();
+            int height = video.getHeight();
+            if (height > 0 && height > maxHeight) {
+                maxHeight = height;
             }
         }
+        // If no valid height found, use default 720
+        if (maxHeight == 0) {
+            maxHeight = 720;
+        }
+        // Ensure height is even (required for some codecs)
         return maxHeight % 2 == 0 ? maxHeight : maxHeight + 1;
     }
     
     private double detectTargetFramerate(List<VideoFile> videos) {
         double maxFramerate = 0;
         for (VideoFile video : videos) {
-            if (video.getFramerate() > maxFramerate) {
-                maxFramerate = video.getFramerate();
+            double framerate = video.getFramerate();
+            if (framerate > 0 && framerate > maxFramerate) {
+                maxFramerate = framerate;
             }
         }
         return maxFramerate > 0 ? maxFramerate : 30.0;
@@ -142,7 +174,7 @@ public class FormatConverterService {
      */
     public String convertVideo(VideoFile video, ConversionTask task) throws Exception {
         String inputPath = video.getFilePath();
-        String outputPath = FileUtil.getTempDir() + "/converted_" + video.getId() + ".mp4";
+        String outputPath = FileUtil.getTempDir() + "/converted_" + UUID.randomUUID().toString() + ".mp4";
         
         LOGGER.info("Converting video: " + video.getOriginalFileName());
         LOGGER.info("  - Resolution scale needed: " + task.needsResolutionScale);
@@ -154,11 +186,20 @@ public class FormatConverterService {
         command.add("-i");
         command.add(inputPath);
         
+        // Add analyzeduration and probesize to help with corrupted files
+        command.add("-analyzeduration");
+        command.add("100M");
+        command.add("-probesize");
+        command.add("100M");
+        
         // Build video filter only if needed
         List<String> filters = new ArrayList<>();
         if (task.needsResolutionScale) {
-            filters.add("scale=" + task.targetWidth + ":" + task.targetHeight);
-            LOGGER.info("  - Scaling to: " + task.targetWidth + "x" + task.targetHeight);
+            // Ensure dimensions are even
+            int width = task.targetWidth;
+            int height = task.targetHeight;
+            filters.add("scale=" + width + ":" + height);
+            LOGGER.info("  - Scaling to: " + width + "x" + height);
         }
         if (task.needsFramerateAdjust) {
             filters.add("fps=" + task.targetFramerate);
@@ -170,7 +211,7 @@ public class FormatConverterService {
             command.add(String.join(",", filters));
         }
         
-        // Video codec - use copy if possible, otherwise re-encode with high quality
+        // Video codec handling
         if (!task.needsCodecConvert && !task.needsResolutionScale && !task.needsFramerateAdjust) {
             // Perfect match - copy both video and audio streams
             command.add("-c:v");
@@ -209,6 +250,10 @@ public class FormatConverterService {
             LOGGER.info("  - Full re-encode with high quality settings");
         }
         
+        // Add max muxing queue size to prevent "Too many packets buffered" error
+        command.add("-max_muxing_queue_size");
+        command.add("1024");
+        
         command.add("-movflags");
         command.add("+faststart");
         command.add("-y");
@@ -234,7 +279,7 @@ public class FormatConverterService {
         
         int exitCode = process.waitFor();
         
-        if (exitCode == 0 && new File(outputPath).exists()) {
+        if (exitCode == 0 && new File(outputPath).exists() && new File(outputPath).length() > 0) {
             long originalSize = new File(inputPath).length();
             long convertedSize = new File(outputPath).length();
             LOGGER.info("Conversion successful! Original: " + originalSize + " bytes, Converted: " + convertedSize + " bytes");

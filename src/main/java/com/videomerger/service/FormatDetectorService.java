@@ -27,20 +27,38 @@ public class FormatDetectorService {
                 video.setFramerate((Double) videoInfo.get("framerate"));
             }
             if (videoInfo.containsKey("codec")) {
-                video.setCodec((String) videoInfo.get("codec"));
+                String codec = (String) videoInfo.get("codec");
+                // Normalize codec names
+                if (codec != null) {
+                    codec = codec.toLowerCase();
+                    if (codec.contains("h264") || codec.contains("avc1")) {
+                        codec = "h264";
+                    } else if (codec.contains("h265") || codec.contains("hevc")) {
+                        codec = "h265";
+                    } else if (codec.contains("vp9")) {
+                        codec = "vp9";
+                    } else if (codec.contains("vp8")) {
+                        codec = "vp8";
+                    }
+                    video.setCodec(codec);
+                }
             }
             
             LOGGER.info("Analyzed video: " + video.getOriginalFileName() + 
                        " - " + video.getWidth() + "x" + video.getHeight() + 
-                       ", " + video.getDuration() + "s");
+                       ", " + video.getDuration() + "s, " + video.getFramerate() + "fps, " + video.getCodec());
                        
         } catch (Exception e) {
             LOGGER.severe("Error analyzing video: " + e.getMessage());
+            // Set default values to avoid null pointer
+            video.setWidth(0);
+            video.setHeight(0);
+            video.setFramerate(30.0);
+            video.setCodec("unknown");
         }
     }
     
     public boolean areCompatible(VideoFile video1, VideoFile video2) {
-        // Check if videos have similar properties for lossless merge
         boolean compatible = true;
         
         if (video1.getWidth() != video2.getWidth() || video1.getHeight() != video2.getHeight()) {
@@ -54,7 +72,8 @@ public class FormatDetectorService {
             compatible = false;
         }
         
-        if (!video1.getCodec().equalsIgnoreCase(video2.getCodec())) {
+        if (video1.getCodec() != null && video2.getCodec() != null && 
+            !video1.getCodec().equalsIgnoreCase(video2.getCodec())) {
             LOGGER.warning("Codec mismatch: " + video1.getCodec() + " vs " + video2.getCodec());
             compatible = false;
         }
@@ -73,7 +92,8 @@ public class FormatDetectorService {
             warnings.append("Framerate mismatch. ");
         }
         
-        if (!video1.getCodec().equalsIgnoreCase(video2.getCodec())) {
+        if (video1.getCodec() != null && video2.getCodec() != null && 
+            !video1.getCodec().equalsIgnoreCase(video2.getCodec())) {
             warnings.append("Codec mismatch. ");
         }
         

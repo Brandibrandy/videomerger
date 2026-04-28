@@ -44,7 +44,7 @@ public class FFmpegUtil {
         return ffmpegPath;
     }
     
-    // Public method to get FFmpeg path for other classes (e.g., FormatConverterService)
+    // Public method to get FFmpeg path for other classes
     public static synchronized String getFFmpegPathStatic() {
         return getFFmpegPath();
     }
@@ -52,6 +52,13 @@ public class FFmpegUtil {
     public static Map<String, Object> getVideoInfo(String filePath) throws IOException, InterruptedException {
         String path = getFFmpegPath();
         Map<String, Object> info = new HashMap<>();
+        
+        // Set default values
+        info.put("width", 0);
+        info.put("height", 0);
+        info.put("duration", 0.0);
+        info.put("framerate", 30.0);
+        info.put("codec", "unknown");
         
         List<String> command = Arrays.asList(path, "-i", filePath);
         
@@ -81,17 +88,36 @@ public class FFmpegUtil {
             info.put("duration", duration);
         }
         
-        // Extract video stream info
-        Pattern videoPattern = Pattern.compile("Stream #\\d+:\\d+(.*?): Video: (\\S+).*?(\\d+)x(\\d+)");
+        // Extract video stream info - look for resolution and codec
+        // Pattern matches: "Stream #0:0(und): Video: h264 (avc1 / 0x31637661), yuv420p, 1280x720"
+        Pattern videoPattern = Pattern.compile("Stream #\\d+:\\d+.*?Video: (\\S+).*? (\\d+)x(\\d+)");
         Matcher videoMatcher = videoPattern.matcher(ffmpegOutput);
         if (videoMatcher.find()) {
-            info.put("codec", videoMatcher.group(2));
-            info.put("width", Integer.parseInt(videoMatcher.group(3)));
-            info.put("height", Integer.parseInt(videoMatcher.group(4)));
+            String codec = videoMatcher.group(1);
+            // Clean up codec name (remove parentheses)
+            if (codec.contains("(")) {
+                codec = codec.substring(0, codec.indexOf("(")).trim();
+            }
+            info.put("codec", codec);
+            info.put("width", Integer.parseInt(videoMatcher.group(2)));
+            info.put("height", Integer.parseInt(videoMatcher.group(3)));
+        } else {
+            // Alternative pattern for different output format
+            Pattern altVideoPattern = Pattern.compile("Video: (\\S+).*?(\\d+)x(\\d+)");
+            Matcher altVideoMatcher = altVideoPattern.matcher(ffmpegOutput);
+            if (altVideoMatcher.find()) {
+                String codec = altVideoMatcher.group(1);
+                if (codec.contains("(")) {
+                    codec = codec.substring(0, codec.indexOf("(")).trim();
+                }
+                info.put("codec", codec);
+                info.put("width", Integer.parseInt(altVideoMatcher.group(2)));
+                info.put("height", Integer.parseInt(altVideoMatcher.group(3)));
+            }
         }
         
         // Extract framerate
-        Pattern fpsPattern = Pattern.compile("(\\d+\\.?\\d*) fps");
+        Pattern fpsPattern = Pattern.compile("(\\d+\\.?\\d*)\\s*fps");
         Matcher fpsMatcher = fpsPattern.matcher(ffmpegOutput);
         if (fpsMatcher.find()) {
             info.put("framerate", Double.parseDouble(fpsMatcher.group(1)));
