@@ -44,6 +44,11 @@ public class FFmpegUtil {
         return ffmpegPath;
     }
     
+    // Public method to get FFmpeg path for other classes (e.g., FormatConverterService)
+    public static synchronized String getFFmpegPathStatic() {
+        return getFFmpegPath();
+    }
+    
     public static Map<String, Object> getVideoInfo(String filePath) throws IOException, InterruptedException {
         String path = getFFmpegPath();
         Map<String, Object> info = new HashMap<>();

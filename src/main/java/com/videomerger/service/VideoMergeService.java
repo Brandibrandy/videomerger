@@ -16,6 +16,7 @@ public class VideoMergeService {
     private static final ExecutorService executorService = Executors.newCachedThreadPool();
     private static final Map<String, MergeRequest> activeMerges = new ConcurrentHashMap<>();
     private static final Map<String, List<VideoFile>> sessionVideos = new ConcurrentHashMap<>();
+    private FormatConverterService converter = new FormatConverterService();
     
     public String addVideo(String sessionId, VideoFile video) {
         sessionVideos.computeIfAbsent(sessionId, k -> new ArrayList<>());
@@ -66,7 +67,7 @@ public class VideoMergeService {
         // Start merge in background
         executorService.submit(() -> {
             try {
-                performMerge(mergeRequest, videos, callback);
+                performMergeWithConversion(mergeRequest, videos, callback);
             } catch (Exception e) {
                 LOGGER.severe("Merge failed: " + e.getMessage());
                 mergeRequest.setStatus("FAILED");
@@ -102,7 +103,7 @@ public class VideoMergeService {
         // Start merge in background with ordered videos
         executorService.submit(() -> {
             try {
-                performMerge(mergeRequest, orderedVideos, callback);
+                performMergeWithConversion(mergeRequest, orderedVideos, callback);
             } catch (Exception e) {
                 LOGGER.severe("Merge failed: " + e.getMessage());
                 mergeRequest.setStatus("FAILED");
@@ -116,22 +117,42 @@ public class VideoMergeService {
         return mergeRequest.getMergeId();
     }
     
-    private void performMerge(MergeRequest mergeRequest, List<VideoFile> videos, MergeCallback callback) 
+    /**
+     * Perform merge with automatic format conversion for incompatible videos
+     * This method handles resolution, codec, and framerate mismatches
+     */
+    private void performMergeWithConversion(MergeRequest mergeRequest, List<VideoFile> videos, MergeCallback callback) 
             throws Exception {
         
-        // Prepare file paths for merging
-        List<String> videoPaths = new ArrayList<>();
-        for (VideoFile video : videos) {
-            videoPaths.add(video.getFilePath());
-        }
+        // First, analyze and convert incompatible videos
+        List<String> convertedPaths = converter.prepareVideosForMerge(videos, new FormatConverterService.MergeCallback() {
+            @Override
+            public void onConversionNeeded(int videoCount) {
+                LOGGER.info("Conversion needed for " + videoCount + " videos");
+                if (callback != null) {
+                    callback.onProgress(-1); // Special value indicates conversion phase
+                }
+            }
+            
+            @Override
+            public void onConversionProgress(String fileName, int current, int total) {
+                LOGGER.info("Converting: " + fileName + " (" + current + "/" + total + ")");
+                if (callback != null) {
+                    callback.onProgress(0);
+                }
+            }
+            
+            @Override
+            public void onConversionComplete() {
+                LOGGER.info("All conversions complete");
+            }
+        });
         
         String outputPath = FileUtil.getOutputDir() + "/" + 
                            mergeRequest.getMergeId() + "_" + 
                            sanitizeFileName(mergeRequest.getOutputFileName()) + ".mp4";
         
         mergeRequest.setOutputFilePath(outputPath);
-        
-        LOGGER.info("Starting merge of " + videos.size() + " videos to " + outputPath);
         
         // Log the order of videos being merged
         StringBuilder orderLog = new StringBuilder("Merging in order: ");
@@ -145,8 +166,8 @@ public class VideoMergeService {
             callback.onStart();
         }
         
-        // Perform the merge with proper callback implementation
-        boolean success = FFmpegUtil.mergeVideos(videoPaths, outputPath, new FFmpegUtil.ProgressCallback() {
+        // Perform the merge with converted paths
+        boolean success = FFmpegUtil.mergeVideos(convertedPaths, outputPath, new FFmpegUtil.ProgressCallback() {
             @Override
             public void onProgress(String progress) {
                 int calculatedProgress = calculateProgress(progress, mergeRequest.getTotalDuration());
@@ -174,6 +195,14 @@ public class VideoMergeService {
             mergeRequest.setErrorMessage("FFmpeg merge failed");
             if (callback != null) {
                 callback.onError("FFmpeg merge failed");
+            }
+        }
+        
+        // Clean up converted files
+        for (String path : convertedPaths) {
+            if (path.contains("/converted_")) {
+                FileUtil.deleteFile(path);
+                LOGGER.info("Cleaned up converted file: " + path);
             }
         }
     }

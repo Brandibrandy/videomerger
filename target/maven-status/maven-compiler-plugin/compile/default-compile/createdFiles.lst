@@ -3,12 +3,15 @@ com\videomerger\servlet\MergeServlet$2.class
 com\videomerger\util\FileUtil.class
 com\videomerger\util\JsonUtil$SuccessResponse.class
 com\videomerger\service\FormatDetectorService.class
+com\videomerger\service\FormatConverterService$ConversionTask.class
 com\videomerger\util\FFmpegUtil$ProgressCallback.class
 com\videomerger\servlet\MergeServlet$1.class
 com\videomerger\service\VideoMergeService$MergeCallback.class
+com\videomerger\service\VideoMergeService$2.class
 com\videomerger\servlet\UploadServlet.class
 com\videomerger\servlet\MergeServlet.class
 com\videomerger\service\VideoMergeService$1.class
+com\videomerger\service\FormatConverterService.class
 com\videomerger\model\VideoFile.class
 com\videomerger\util\FFmpegUtil.class
 com\videomerger\service\VideoMergeService.class
@@ -16,5 +19,6 @@ com\videomerger\util\JsonUtil$ErrorResponse.class
 com\videomerger\servlet\ClearServlet.class
 com\videomerger\util\JsonUtil.class
 com\videomerger\servlet\DownloadServlet.class
+com\videomerger\service\FormatConverterService$MergeCallback.class
 com\videomerger\servlet\StatusServlet.class
 com\videomerger\model\SupportedFormat.class
