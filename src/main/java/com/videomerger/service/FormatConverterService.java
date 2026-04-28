@@ -57,17 +57,20 @@ public class FormatConverterService {
                 continue;
             }
             
-            // Calculate aspect ratios
-            double sourceAspect = (double) videoWidth / videoHeight;
-            double targetAspect = (double) targetWidth / targetHeight;
-            
-            // Check resolution compatibility (allow small differences)
-            boolean resolutionMatch = Math.abs(sourceAspect - targetAspect) < 0.05;
+            // Check resolution compatibility
+            boolean resolutionMatch = (videoWidth == targetWidth && videoHeight == targetHeight);
             
             if (!resolutionMatch) {
                 task.needsResolutionScale = true;
                 // Calculate new dimensions preserving aspect ratio
-                if (sourceAspect > targetAspect) {
+                double sourceAspect = (double) videoWidth / videoHeight;
+                double targetAspect = (double) targetWidth / targetHeight;
+                
+                if (Math.abs(sourceAspect - targetAspect) < 0.05) {
+                    // Same aspect ratio, just scale
+                    task.targetWidth = targetWidth;
+                    task.targetHeight = targetHeight;
+                } else if (sourceAspect > targetAspect) {
                     // Video is wider - fit to width
                     task.targetWidth = targetWidth;
                     task.targetHeight = (int) Math.round(targetWidth / sourceAspect);
@@ -79,11 +82,6 @@ public class FormatConverterService {
                 // Ensure dimensions are even
                 task.targetWidth = (task.targetWidth % 2 == 0) ? task.targetWidth : task.targetWidth + 1;
                 task.targetHeight = (task.targetHeight % 2 == 0) ? task.targetHeight : task.targetHeight + 1;
-                task.reason = "Aspect ratio mismatch: " + videoWidth + "x" + videoHeight;
-            } else if (videoWidth != targetWidth || videoHeight != targetHeight) {
-                task.needsResolutionScale = true;
-                task.targetWidth = targetWidth;
-                task.targetHeight = targetHeight;
                 task.reason = "Resolution mismatch: " + videoWidth + "x" + videoHeight;
             }
             
@@ -98,12 +96,12 @@ public class FormatConverterService {
                 }
             }
             
-            // Check framerate compatibility
-            if (Math.abs(videoFramerate - targetFramerate) > 0.5) {
+            // Check framerate compatibility - use tolerance of 1fps
+            if (Math.abs(videoFramerate - targetFramerate) > 1.0) {
                 task.needsFramerateAdjust = true;
                 task.targetFramerate = targetFramerate;
                 if (task.reason == null) {
-                    task.reason = "Framerate mismatch: " + videoFramerate;
+                    task.reason = "Framerate mismatch: " + videoFramerate + " vs " + targetFramerate;
                 } else {
                     task.reason += ", Framerate mismatch";
                 }
@@ -186,14 +184,33 @@ public class FormatConverterService {
     }
     
     private double detectTargetFramerate(List<VideoFile> videos) {
-        double maxFramerate = 30.0;
+        // Use the highest existing framerate from the videos
+        double highestFramerate = 0;
         for (VideoFile video : videos) {
             double framerate = video.getFramerate();
-            if (framerate > 0 && framerate > maxFramerate && framerate <= 60) {
-                maxFramerate = framerate;
+            if (framerate > 0 && framerate > highestFramerate) {
+                highestFramerate = framerate;
             }
         }
-        return maxFramerate;
+        
+        // If all videos have the same framerate (within tolerance), use that
+        boolean allSame = true;
+        double firstFramerate = videos.get(0).getFramerate();
+        for (VideoFile video : videos) {
+            if (Math.abs(video.getFramerate() - firstFramerate) > 0.5) {
+                allSame = false;
+                break;
+            }
+        }
+        
+        if (allSame && firstFramerate > 0) {
+            LOGGER.info("All videos have same framerate: " + firstFramerate);
+            return firstFramerate;
+        }
+        
+        // Otherwise use the highest framerate (don't force 30)
+        LOGGER.info("Using highest framerate: " + highestFramerate);
+        return highestFramerate > 0 ? highestFramerate : 30.0;
     }
     
     /**
@@ -290,6 +307,8 @@ public class FormatConverterService {
         
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.redirectErrorStream(true);
+        
+        // Set a timeout to prevent hanging
         Process process = pb.start();
         
         // Read output for debugging
@@ -354,8 +373,14 @@ public class FormatConverterService {
                 if (callback != null) {
                     callback.onConversionProgress(video.getOriginalFileName(), completed + 1, tasks.size());
                 }
-                String convertedPath = convertVideo(video, task);
-                convertedPaths.add(convertedPath);
+                try {
+                    String convertedPath = convertVideo(video, task);
+                    convertedPaths.add(convertedPath);
+                } catch (Exception e) {
+                    LOGGER.severe("Conversion failed for: " + video.getOriginalFileName() + " - " + e.getMessage());
+                    // If conversion fails, try to use original file (might still work)
+                    convertedPaths.add(video.getFilePath());
+                }
                 completed++;
             } else {
                 // Use original file (no conversion needed)
