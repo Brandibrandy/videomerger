@@ -165,17 +165,69 @@ public class UploadServlet extends HttpServlet {
             return;
         }
         
-        response.setContentType("video/mp4");
-        response.setContentLengthLong(videoFile.length());
+        long fileLength = videoFile.length();
+        String rangeHeader = request.getHeader("Range");
         
-        try (InputStream is = new FileInputStream(videoFile);
-             OutputStream os = response.getOutputStream()) {
-            byte[] buffer = new byte[8192];
-            int bytesRead;
-            while ((bytesRead = is.read(buffer)) != -1) {
-                os.write(buffer, 0, bytesRead);
+        response.setContentType("video/mp4");
+        response.setHeader("Accept-Ranges", "bytes");
+        
+        // Handle Range request for video seeking
+        if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+            String rangeValue = rangeHeader.substring(6);
+            long start = 0;
+            long end = fileLength - 1;
+            
+            if (rangeValue.contains("-")) {
+                String[] ranges = rangeValue.split("-");
+                start = Long.parseLong(ranges[0]);
+                if (ranges.length > 1 && !ranges[1].isEmpty()) {
+                    end = Long.parseLong(ranges[1]);
+                }
             }
-            os.flush();
+            
+            // Validate range
+            if (start > end || start >= fileLength) {
+                response.setStatus(HttpServletResponse.SC_REQUESTED_RANGE_NOT_SATISFIABLE);
+                response.setHeader("Content-Range", "bytes */" + fileLength);
+                return;
+            }
+            
+            long contentLength = end - start + 1;
+            
+            response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
+            response.setHeader("Content-Range", "bytes " + start + "-" + end + "/" + fileLength);
+            response.setContentLengthLong(contentLength);
+            
+            LOGGER.info("Streaming video " + targetVideo.getOriginalFileName() + " bytes " + start + "-" + end + " of " + fileLength);
+            
+            try (RandomAccessFile raf = new RandomAccessFile(videoFile, "r");
+                 OutputStream os = response.getOutputStream()) {
+                
+                raf.seek(start);
+                byte[] buffer = new byte[8192];
+                long bytesRemaining = contentLength;
+                int bytesRead;
+                
+                while (bytesRemaining > 0 && (bytesRead = raf.read(buffer, 0, (int) Math.min(buffer.length, bytesRemaining))) != -1) {
+                    os.write(buffer, 0, bytesRead);
+                    bytesRemaining -= bytesRead;
+                }
+                os.flush();
+            }
+        } else {
+            // Full file download (first request)
+            response.setContentLengthLong(fileLength);
+            LOGGER.info("Streaming full video " + targetVideo.getOriginalFileName() + " (" + fileLength + " bytes)");
+            
+            try (InputStream is = new FileInputStream(videoFile);
+                 OutputStream os = response.getOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int bytesRead;
+                while ((bytesRead = is.read(buffer)) != -1) {
+                    os.write(buffer, 0, bytesRead);
+                }
+                os.flush();
+            }
         }
     }
 }

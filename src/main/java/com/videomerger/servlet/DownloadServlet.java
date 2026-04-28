@@ -1,4 +1,3 @@
-// src/main/java/com/videomerger/servlet/DownloadServlet.java
 package com.videomerger.servlet;
 
 import com.videomerger.model.MergeRequest;
@@ -55,31 +54,73 @@ public class DownloadServlet extends HttpServlet {
             return;
         }
         
-        // Set response headers for download
+        long fileLength = outputFile.length();
+        String rangeHeader = request.getHeader("Range");
+        
         response.setContentType("video/mp4");
-        response.setContentLengthLong(outputFile.length());
+        response.setHeader("Accept-Ranges", "bytes");
         
         String encodedFileName = URLEncoder.encode(mergeRequest.getOutputFileName() + ".mp4", "UTF-8")
             .replaceAll("\\+", "%20");
         response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + encodedFileName);
         
-        // Stream the file
-        try (InputStream inputStream = new FileInputStream(outputFile);
-             OutputStream outputStream = response.getOutputStream()) {
+        // Handle Range request for video seeking
+        if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+            String rangeValue = rangeHeader.substring(6);
+            long start = 0;
+            long end = fileLength - 1;
             
-            byte[] buffer = new byte[8192];
-            int bytesRead;
-            while ((bytesRead = inputStream.read(buffer)) != -1) {
-                outputStream.write(buffer, 0, bytesRead);
+            if (rangeValue.contains("-")) {
+                String[] ranges = rangeValue.split("-");
+                start = Long.parseLong(ranges[0]);
+                if (ranges.length > 1 && !ranges[1].isEmpty()) {
+                    end = Long.parseLong(ranges[1]);
+                }
             }
-            outputStream.flush();
             
-            LOGGER.info("Downloaded merged video: " + mergeRequest.getOutputFileName() + ".mp4");
+            // Validate range
+            if (start > end || start >= fileLength) {
+                response.setStatus(HttpServletResponse.SC_REQUESTED_RANGE_NOT_SATISFIABLE);
+                response.setHeader("Content-Range", "bytes */" + fileLength);
+                return;
+            }
             
-        } catch (IOException e) {
-            LOGGER.severe("Download error: " + e.getMessage());
-            if (!response.isCommitted()) {
-                JsonUtil.sendError(response, 500, "Download failed: " + e.getMessage());
+            long contentLength = end - start + 1;
+            
+            response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
+            response.setHeader("Content-Range", "bytes " + start + "-" + end + "/" + fileLength);
+            response.setContentLengthLong(contentLength);
+            
+            LOGGER.info("Streaming merged video bytes " + start + "-" + end + " of " + fileLength);
+            
+            try (RandomAccessFile raf = new RandomAccessFile(outputFile, "r");
+                 OutputStream os = response.getOutputStream()) {
+                
+                raf.seek(start);
+                byte[] buffer = new byte[8192];
+                long bytesRemaining = contentLength;
+                int bytesRead;
+                
+                while (bytesRemaining > 0 && (bytesRead = raf.read(buffer, 0, (int) Math.min(buffer.length, bytesRemaining))) != -1) {
+                    os.write(buffer, 0, bytesRead);
+                    bytesRemaining -= bytesRead;
+                }
+                os.flush();
+            }
+        } else {
+            // Full file download
+            response.setContentLengthLong(fileLength);
+            LOGGER.info("Downloading full merged video: " + mergeRequest.getOutputFileName() + ".mp4 (" + fileLength + " bytes)");
+            
+            try (InputStream inputStream = new FileInputStream(outputFile);
+                 OutputStream outputStream = response.getOutputStream()) {
+                
+                byte[] buffer = new byte[8192];
+                int bytesRead;
+                while ((bytesRead = inputStream.read(buffer)) != -1) {
+                    outputStream.write(buffer, 0, bytesRead);
+                }
+                outputStream.flush();
             }
         }
     }
