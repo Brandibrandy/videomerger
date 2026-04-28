@@ -14,22 +14,53 @@ public class FormatDetectorService {
         try {
             Map<String, Object> videoInfo = FFmpegUtil.getVideoInfo(video.getFilePath());
             
+            // Set duration
             if (videoInfo.containsKey("duration")) {
                 video.setDuration((Double) videoInfo.get("duration"));
             }
+            
+            // Set width with validation
             if (videoInfo.containsKey("width")) {
-                video.setWidth((Integer) videoInfo.get("width"));
+                int width = (Integer) videoInfo.get("width");
+                if (width > 0 && width <= 7680) {
+                    video.setWidth(width);
+                } else {
+                    LOGGER.warning("Invalid width detected: " + width + ", using default 1280");
+                    video.setWidth(1280);
+                }
+            } else {
+                video.setWidth(1280);
             }
+            
+            // Set height with validation
             if (videoInfo.containsKey("height")) {
-                video.setHeight((Integer) videoInfo.get("height"));
+                int height = (Integer) videoInfo.get("height");
+                if (height > 0 && height <= 4320) {
+                    video.setHeight(height);
+                } else {
+                    LOGGER.warning("Invalid height detected: " + height + ", using default 720");
+                    video.setHeight(720);
+                }
+            } else {
+                video.setHeight(720);
             }
+            
+            // Set framerate with validation
             if (videoInfo.containsKey("framerate")) {
-                video.setFramerate((Double) videoInfo.get("framerate"));
+                double framerate = (Double) videoInfo.get("framerate");
+                if (framerate > 0 && framerate <= 240) {
+                    video.setFramerate(framerate);
+                } else {
+                    video.setFramerate(30.0);
+                }
+            } else {
+                video.setFramerate(30.0);
             }
+            
+            // Set codec with normalization
             if (videoInfo.containsKey("codec")) {
                 String codec = (String) videoInfo.get("codec");
-                // Normalize codec names
-                if (codec != null) {
+                if (codec != null && !codec.isEmpty()) {
                     codec = codec.toLowerCase();
                     if (codec.contains("h264") || codec.contains("avc1")) {
                         codec = "h264";
@@ -39,9 +70,15 @@ public class FormatDetectorService {
                         codec = "vp9";
                     } else if (codec.contains("vp8")) {
                         codec = "vp8";
+                    } else {
+                        codec = "h264";
                     }
                     video.setCodec(codec);
+                } else {
+                    video.setCodec("h264");
                 }
+            } else {
+                video.setCodec("h264");
             }
             
             LOGGER.info("Analyzed video: " + video.getOriginalFileName() + 
@@ -50,11 +87,12 @@ public class FormatDetectorService {
                        
         } catch (Exception e) {
             LOGGER.severe("Error analyzing video: " + e.getMessage());
-            // Set default values to avoid null pointer
-            video.setWidth(0);
-            video.setHeight(0);
+            // Set safe defaults on error
+            video.setWidth(1280);
+            video.setHeight(720);
             video.setFramerate(30.0);
-            video.setCodec("unknown");
+            video.setCodec("h264");
+            video.setDuration(0.0);
         }
     }
     
