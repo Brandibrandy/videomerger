@@ -30,32 +30,6 @@
     .flash-message.warning { border-left-color: #f59e0b; }
     .flash-message.info { border-left-color: #3b82f6; }
     
-    /* Compatibility Warning Box */
-    .compat-warning {
-        background: #fef3c7;
-        border-left: 4px solid #f59e0b;
-        border-radius: 12px;
-        padding: 1rem;
-        margin-bottom: 1rem;
-        display: none;
-    }
-    .compat-warning-title {
-        font-weight: bold;
-        color: #92400e;
-        margin-bottom: 0.5rem;
-    }
-    .compat-warning-message {
-        color: #78350f;
-        font-size: 0.85rem;
-    }
-    .compat-warning-message ul {
-        margin-top: 0.5rem;
-        padding-left: 1.5rem;
-    }
-    .compat-warning-message li {
-        margin-bottom: 0.25rem;
-    }
-    
     .main-content { max-width: 1400px; margin: 0 auto; padding: 2rem; }
     
     .upload-area {
@@ -360,16 +334,6 @@
         <i class="fas fa-cut"></i> Merge Videos Seamlessly
     </h1>
     
-    <!-- Compatibility Warning Box -->
-    <div id="compatWarning" class="compat-warning">
-        <div class="compat-warning-title">
-            <i class="fas fa-exclamation-triangle"></i> Compatibility Notice
-        </div>
-        <div class="compat-warning-message" id="compatWarningMessage">
-            <!-- Dynamic message will appear here -->
-        </div>
-    </div>
-    
     <div id="uploadArea" class="upload-area" onclick="document.getElementById('fileInput').click()">
         <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
         <h3 style="font-size: clamp(1rem, 4vw, 1.2rem);">Click or Drag & Drop Videos Here</h3>
@@ -455,71 +419,6 @@
         var div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
-    }
-
-    // Check video compatibility and show warning
-    function checkCompatibility(videos) {
-        var warningDiv = document.getElementById('compatWarning');
-        var warningMessageDiv = document.getElementById('compatWarningMessage');
-        
-        if (videos.length < 2) {
-            warningDiv.style.display = 'none';
-            return true;
-        }
-        
-        var firstWidth = videos[0].width;
-        var firstHeight = videos[0].height;
-        var firstFramerate = videos[0].framerate;
-        var firstCodec = videos[0].codec;
-        
-        var resolutionMismatch = false;
-        var framerateMismatch = false;
-        var codecMismatch = false;
-        var differentResolutions = [];
-        var differentFramerates = [];
-        var differentCodecs = [];
-        
-        for (var i = 1; i < videos.length; i++) {
-            if (videos[i].width !== firstWidth || videos[i].height !== firstHeight) {
-                resolutionMismatch = true;
-                differentResolutions.push(videos[i].originalFileName);
-            }
-            if (Math.abs(videos[i].framerate - firstFramerate) > 0.5) {
-                framerateMismatch = true;
-                differentFramerates.push(videos[i].originalFileName);
-            }
-            if (videos[i].codec !== firstCodec) {
-                codecMismatch = true;
-                differentCodecs.push(videos[i].originalFileName);
-            }
-        }
-        
-        if (!resolutionMismatch && !framerateMismatch && !codecMismatch) {
-            warningDiv.style.display = 'none';
-            return true;
-        }
-        
-        // Build warning message
-        var warningHtml = '<ul>';
-        if (resolutionMismatch) {
-            warningHtml += '<li><strong>Different resolutions detected</strong> - Videos should have the same resolution for best results. Current: ' + firstWidth + 'x' + firstHeight + ' and others with different sizes.</li>';
-        }
-        if (framerateMismatch) {
-            warningHtml += '<li><strong>Different framerates detected</strong> - Videos should have the same framerate for best results. Base: ' + firstFramerate + 'fps, others have different rates.</li>';
-        }
-        if (codecMismatch) {
-            warningHtml += '<li><strong>Different codecs detected</strong> - Videos should use the same codec (all H.264 recommended).</li>';
-        }
-        warningHtml += '<li style="margin-top:0.5rem;"><strong>Tip:</strong> For perfect merging, use videos with the same resolution, same framerate, and same codec.</li>';
-        warningHtml += '</ul>';
-        
-        warningMessageDiv.innerHTML = warningHtml;
-        warningDiv.style.display = 'block';
-        
-        // Show flash warning as well
-        showFlash('Videos have compatibility differences. For best results, use videos with same resolution, framerate, and codec.', 'warning', 8000);
-        
-        return false;
     }
 
     document.addEventListener('DOMContentLoaded', function() {
@@ -646,9 +545,6 @@
                 renderVideos(uploadedVideos);
                 updateStats();
                 
-                // Check compatibility and show warning
-                checkCompatibility(uploadedVideos);
-                
                 var actionDiv = document.getElementById('actionButtons');
                 var statsBar = document.getElementById('statsBar');
                 if (uploadedVideos.length >= 2) {
@@ -699,7 +595,7 @@
                 '<div class="video-preview">' +
                 '<div class="drag-handle"><i class="fas fa-grip-vertical"></i> Drag</div>' +
                 '<div class="order-badge">' + (i + 1) + '</div>' +
-                '<video controls preload="metadata" style="width:100%;height:100%;object-fit:cover;">' +
+                '<video controls preload="auto" style="width:100%;height:100%;object-fit:cover;">' +
                 '<source src="/api/upload/' + v.id + '" type="video/mp4">' +
                 '</video>' +
                 '</div>' +
@@ -710,8 +606,6 @@
                 '<div class="video-meta">' +
                 '<span><i class="fas fa-database"></i> ' + formatBytes(v.fileSize) + '</span>' +
                 '<span><i class="fas fa-clock"></i> ' + (v.duration ? formatDuration(v.duration) : 'Unknown') + '</span>' +
-                '<span><i class="fas fa-expand"></i> ' + v.width + 'x' + v.height + '</span>' +
-                '<span><i class="fas fa-video"></i> ' + (v.framerate ? v.framerate.toFixed(2) + 'fps' : '?fps') + '</span>' +
                 '</div>' +
                 '<button class="remove-video" onclick="removeVideo(\'' + v.id + '\', ' + i + ')"><i class="fas fa-trash"></i> Remove</button>' +
                 '</div>' +
@@ -833,7 +727,6 @@
                 }
                 renderVideos(uploadedVideos);
                 updateStats();
-                checkCompatibility(uploadedVideos);
                 showFlash('Video removed', 'success');
                 
                 var actionDiv = document.getElementById('actionButtons');
@@ -867,15 +760,6 @@
             if (uploadedVideos.length < 2) {
                 showFlash('Need at least 2 videos', 'warning');
                 return;
-            }
-            
-            // Check compatibility one more time before merging
-            var isCompatible = checkCompatibility(uploadedVideos);
-            if (!isCompatible) {
-                var confirmMerge = confirm('Your videos have compatibility differences (different resolutions or framerates). This may cause playback issues. Do you want to continue anyway?');
-                if (!confirmMerge) {
-                    return;
-                }
             }
             
             var videoOrder = uploadedVideos.map(function(v) { return v.id; });
@@ -961,10 +845,6 @@
                 if (statsBarEl) statsBarEl.style.display = 'none';
                 var uploadArea = document.getElementById('uploadArea');
                 if (uploadArea) uploadArea.style.display = 'block';
-                
-                // Hide compatibility warning
-                var compatWarning = document.getElementById('compatWarning');
-                if (compatWarning) compatWarning.style.display = 'none';
                 
                 if (statusCheckInterval) {
                     clearInterval(statusCheckInterval);
@@ -1067,7 +947,7 @@
                 '<i class="fas fa-check-circle" style="font-size: 1.5rem; color: white;"></i>' +
                 '<h3 style="color: white; margin-top: 0.25rem; font-size: 1rem;">Merge Completed Successfully!</h3>' +
                 '</div>' +
-                '<video class="preview-video" controls preload="metadata" style="max-height: 300px;">' +
+                '<video class="preview-video" controls preload="auto" style="max-height: 300px;">' +
                 '<source src="/api/download?mergeId=' + mergeId + '" type="video/mp4">' +
                 '</video>' +
                 '<div class="preview-controls">' +
@@ -1131,18 +1011,12 @@
         var actionDiv = document.getElementById('actionButtons');
         var progressSection = document.getElementById('progressSection');
         var previewSection = document.getElementById('previewSection');
-        var compatWarning = document.getElementById('compatWarning');
         
         if (uploadArea) uploadArea.style.display = 'block';
         if (statsBar) statsBar.style.display = uploadedVideos.length > 0 ? 'block' : 'none';
         if (actionDiv) actionDiv.style.display = uploadedVideos.length >= 2 ? 'block' : 'none';
         if (progressSection) progressSection.style.display = 'none';
         if (previewSection) previewSection.style.display = 'none';
-        if (compatWarning && uploadedVideos.length > 0) {
-            checkCompatibility(uploadedVideos);
-        } else if (compatWarning) {
-            compatWarning.style.display = 'none';
-        }
         
         loadVideos();
         
