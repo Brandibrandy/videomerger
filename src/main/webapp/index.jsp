@@ -592,9 +592,12 @@
         for (var i = 0; i < videos.length; i++) {
             var v = videos[i];
             html += '<div class="video-card" data-index="' + i + '" data-video-id="' + v.id + '" draggable="true">' +
-                '<div class="video-preview" id="preview_' + v.id + '">' +
+                '<div class="video-preview">' +
                 '<div class="drag-handle"><i class="fas fa-grip-vertical"></i> Drag</div>' +
                 '<div class="order-badge">' + (i + 1) + '</div>' +
+                '<video controls preload="auto" style="width:100%;height:100%;object-fit:cover;">' +
+                '<source src="/api/upload/' + v.id + '" type="video/mp4">' +
+                '</video>' +
                 '</div>' +
                 '<div class="video-info">' +
                 '<div class="video-title" title="' + escapeHtml(v.originalFileName) + '">' +
@@ -610,38 +613,6 @@
         }
         html += '</div>';
         container.innerHTML = html;
-        
-        // Create video elements with proper seeking support
-        for (var i = 0; i < videos.length; i++) {
-            var v = videos[i];
-            var previewDiv = document.getElementById('preview_' + v.id);
-            if (previewDiv) {
-                var video = document.createElement('video');
-                video.controls = true;
-                video.preload = 'auto';
-                video.style.width = '100%';
-                video.style.height = '100%';
-                video.style.objectFit = 'cover';
-                
-                var source = document.createElement('source');
-                source.src = '/api/upload/' + v.id;
-                source.type = 'video/mp4';
-                video.appendChild(source);
-                
-                // Ensure seeking works properly
-                video.addEventListener('loadedmetadata', function() {
-                    // Video metadata loaded - seeking is now enabled
-                    this.style.cursor = 'pointer';
-                });
-                
-                video.addEventListener('canplay', function() {
-                    // Video can play - ensure controls are enabled
-                    this.controls = true;
-                });
-                
-                previewDiv.appendChild(video);
-            }
-        }
         
         var cards = document.querySelectorAll('.video-card');
         for (var k = 0; k < cards.length; k++) {
@@ -976,7 +947,7 @@
                 '<i class="fas fa-check-circle" style="font-size: 1.5rem; color: white;"></i>' +
                 '<h3 style="color: white; margin-top: 0.25rem; font-size: 1rem;">Merge Completed Successfully!</h3>' +
                 '</div>' +
-                '<video class="preview-video" controls preload="metadata" style="max-height: 300px;">' +
+                '<video class="preview-video" controls preload="auto" style="max-height: 300px;">' +
                 '<source src="/api/download?mergeId=' + mergeId + '" type="video/mp4">' +
                 '</video>' +
                 '<div class="preview-controls">' +
