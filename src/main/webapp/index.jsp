@@ -9,7 +9,6 @@
     @keyframes slideIn { to { transform: translateX(0); } }
     @keyframes fadeOut { to { opacity: 0; transform: translateX(100%); visibility: hidden; } }
     @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
-    @keyframes progressPulse { 0% { opacity: 0.6; } 50% { opacity: 1; } 100% { opacity: 0.6; } }
     
     .flash-message {
         background: white;
@@ -144,9 +143,7 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
-    }
-    .video-preview video:focus {
-        outline: none;
+        cursor: pointer;
     }
     .drag-handle {
         position: absolute;
@@ -384,9 +381,8 @@
     var currentMergeId = null;
     var statusCheckInterval = null;
     var uploadedVideos = [];
-    var customOrder = null; // Store custom order after reordering
+    var customOrder = null;
     var dragSourceIndex = null;
-    var activeUploads = 0;
 
     function showFlash(message, type, duration) {
         type = type || 'info';
@@ -482,7 +478,6 @@
         var formData = new FormData();
         formData.append('video', file);
         
-        // Animate progress fill during upload (simulate since fetch doesn't provide progress)
         var progressElement = document.getElementById(progressId);
         var fillElement = progressElement.querySelector('.upload-progress-fill');
         var percent = 0;
@@ -533,7 +528,6 @@
             var response = await fetch('/api/upload');
             var result = await response.json();
             if (result.success && result.data) {
-                // If we have a custom order from drag-and-drop, apply it
                 if (customOrder && customOrder.length === result.data.length) {
                     var orderedVideos = [];
                     for (var i = 0; i < customOrder.length; i++) {
@@ -598,12 +592,9 @@
         for (var i = 0; i < videos.length; i++) {
             var v = videos[i];
             html += '<div class="video-card" data-index="' + i + '" data-video-id="' + v.id + '" draggable="true">' +
-                '<div class="video-preview">' +
+                '<div class="video-preview" id="preview_' + v.id + '">' +
                 '<div class="drag-handle"><i class="fas fa-grip-vertical"></i> Drag</div>' +
                 '<div class="order-badge">' + (i + 1) + '</div>' +
-                '<video controls preload="metadata" style="width:100%;height:100%;object-fit:cover;" onloadedmetadata="this.playbackRate = 1.0">' +
-                '<source src="/api/upload/' + v.id + '" type="video/mp4">' +
-                '</video>' +
                 '</div>' +
                 '<div class="video-info">' +
                 '<div class="video-title" title="' + escapeHtml(v.originalFileName) + '">' +
@@ -620,13 +611,36 @@
         html += '</div>';
         container.innerHTML = html;
         
-        // Ensure video controls work properly for seeking
-        var videosElements = document.querySelectorAll('.video-preview video');
-        for (var j = 0; j < videosElements.length; j++) {
-            videosElements[j].addEventListener('loadedmetadata', function() {
-                // Video metadata loaded, seeking is now enabled
-                this.style.cursor = 'pointer';
-            });
+        // Create video elements with proper seeking support
+        for (var i = 0; i < videos.length; i++) {
+            var v = videos[i];
+            var previewDiv = document.getElementById('preview_' + v.id);
+            if (previewDiv) {
+                var video = document.createElement('video');
+                video.controls = true;
+                video.preload = 'auto';
+                video.style.width = '100%';
+                video.style.height = '100%';
+                video.style.objectFit = 'cover';
+                
+                var source = document.createElement('source');
+                source.src = '/api/upload/' + v.id;
+                source.type = 'video/mp4';
+                video.appendChild(source);
+                
+                // Ensure seeking works properly
+                video.addEventListener('loadedmetadata', function() {
+                    // Video metadata loaded - seeking is now enabled
+                    this.style.cursor = 'pointer';
+                });
+                
+                video.addEventListener('canplay', function() {
+                    // Video can play - ensure controls are enabled
+                    this.controls = true;
+                });
+                
+                previewDiv.appendChild(video);
+            }
         }
         
         var cards = document.querySelectorAll('.video-card');
@@ -714,7 +728,6 @@
         reordered.splice(toIndex, 0, moved);
         uploadedVideos = reordered;
         
-        // Store the custom order (list of video IDs)
         customOrder = uploadedVideos.map(function(v) { return v.id; });
         
         renderVideos(uploadedVideos);
@@ -738,7 +751,6 @@
             var response = await fetch('/api/upload/' + videoId, { method: 'DELETE' });
             if (response.ok) {
                 uploadedVideos.splice(index, 1);
-                // Update custom order after removal
                 if (customOrder) {
                     customOrder = customOrder.filter(function(id) { return id !== videoId; });
                 }
@@ -779,7 +791,6 @@
                 return;
             }
             
-            // Use the reordered video list for merging (customOrder or current order)
             var videoOrder = uploadedVideos.map(function(v) { return v.id; });
             
             var firstName = uploadedVideos[0].originalFileName;
