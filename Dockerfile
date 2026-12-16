@@ -16,7 +16,7 @@ COPY src/main/webapp ./src/main/webapp
 RUN mvn clean package -DskipTests
 
 # Stage 2: Run the application
-FROM tomcat:9.0-jdk11-openjdk-slim
+FROM tomcat:9.0-jdk11-temurin-noble
 
 # Install FFmpeg and dependencies
 RUN apt-get update && \
