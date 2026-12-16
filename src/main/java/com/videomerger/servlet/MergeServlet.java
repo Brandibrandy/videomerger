@@ -2,8 +2,8 @@
 package com.videomerger.servlet;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonSyntaxException;
 import com.google.gson.reflect.TypeToken;
-import com.videomerger.model.MergeRequest;
 import com.videomerger.model.VideoFile;
 import com.videomerger.service.VideoMergeService;
 import com.videomerger.util.JsonUtil;
@@ -25,7 +25,7 @@ public class MergeServlet extends HttpServlet {
     
     private static final Logger LOGGER = Logger.getLogger(MergeServlet.class.getName());
     private VideoMergeService mergeService;
-    private Gson gson = new Gson();
+    private final Gson gson = new Gson();
     
     @Override
     public void init() throws ServletException {
@@ -57,14 +57,13 @@ public class MergeServlet extends HttpServlet {
         
         try {
             // Get the videos in the order specified by the frontend
-            List<String> videoIdOrder = null;
-            List<VideoFile> orderedVideos = null;
+            List<VideoFile> orderedVideos;
             
             if (orderParam != null && !orderParam.trim().isEmpty()) {
                 // Parse the order parameter (JSON array of video IDs)
                 Type listType = new TypeToken<List<String>>() {}.getType();
-                videoIdOrder = gson.fromJson(orderParam, listType);
-                LOGGER.info("Received custom order with " + videoIdOrder.size() + " videos");
+                List<String> videoIdOrder = gson.fromJson(orderParam, listType);
+                LOGGER.log(java.util.logging.Level.INFO, "Received custom order with {0} videos", videoIdOrder.size());
                 
                 // Get all videos from session
                 List<VideoFile> allVideos = mergeService.getSessionVideos(sessionId);
@@ -107,22 +106,22 @@ public class MergeServlet extends HttpServlet {
             String mergeId = mergeService.startMergeWithOrder(sessionId, orderedVideos, outputFileName, new VideoMergeService.MergeCallback() {
                 @Override
                 public void onStart() {
-                    LOGGER.info("Merge started for session: " + sessionId);
+                    LOGGER.log(java.util.logging.Level.INFO, "Merge started for session: {0}", sessionId);
                 }
                 
                 @Override
                 public void onProgress(int progress) {
-                    LOGGER.fine("Merge progress: " + progress + "%");
+                    LOGGER.log(java.util.logging.Level.FINE, "Merge progress: {0}%", progress);
                 }
                 
                 @Override
                 public void onComplete(String mergeId, String outputPath) {
-                    LOGGER.info("Merge completed: " + mergeId);
+                    LOGGER.log(java.util.logging.Level.INFO, "Merge completed: {0}", mergeId);
                 }
                 
                 @Override
                 public void onError(String error) {
-                    LOGGER.severe("Merge error: " + error);
+                    LOGGER.log(java.util.logging.Level.SEVERE, "Merge error: {0}", error);
                 }
             });
             
@@ -130,8 +129,10 @@ public class MergeServlet extends HttpServlet {
             
         } catch (IllegalStateException e) {
             JsonUtil.sendError(response, 400, e.getMessage());
-        } catch (Exception e) {
-            LOGGER.severe("Merge start error: " + e.getMessage());
+        } catch (JsonSyntaxException e) {
+            JsonUtil.sendError(response, 400, "Invalid video order JSON: " + e.getMessage());
+        } catch (RuntimeException e) {
+            LOGGER.log(java.util.logging.Level.SEVERE, "Merge start error: {0}", e.getMessage());
             JsonUtil.sendError(response, 500, "Failed to start merge: " + e.getMessage());
         }
     }

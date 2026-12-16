@@ -26,7 +26,6 @@ public class FileUtil {
             System.out.println("Directories created at: " + BASE_UPLOAD_DIR);
         } catch (IOException e) {
             System.err.println("Failed to create directories: " + e.getMessage());
-            e.printStackTrace();
         }
     }
     
@@ -136,7 +135,7 @@ public class FileUtil {
                         System.out.println("Cleaned up old file: " + path);
                     }
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    System.err.println("Failed to clean up file: " + path + " - " + e.getMessage());
                 }
             });
     }

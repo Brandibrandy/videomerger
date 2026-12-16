@@ -9,9 +9,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         .terms-container { max-width: 800px; margin: 0 auto; background: white; border-radius: 24px; padding: 2rem; }
-        h1 { color: #667eea; margin-bottom: 1rem; }
-        h2 { margin: 1.5rem 0 1rem; color: #1a1a2e; }
-        p { line-height: 1.6; color: #4a5568; margin-bottom: 1rem; }
+        h1 { color: var(--green-dark); margin-bottom: 1rem; }
+        h2 { margin: 1.5rem 0 1rem; color: var(--ink); }
+        p { line-height: 1.7; color: var(--muted); margin-bottom: 1rem; }
     </style>
 </head>
 <body>

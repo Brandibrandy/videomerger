@@ -13,12 +13,10 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.logging.Logger;
 
 @WebServlet("/api/status")
 public class StatusServlet extends HttpServlet {
     
-    private static final Logger LOGGER = Logger.getLogger(StatusServlet.class.getName());
     private VideoMergeService mergeService;
     
     @Override

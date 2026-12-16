@@ -9,10 +9,10 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         .contact-container { max-width: 600px; margin: 0 auto; background: white; border-radius: 24px; padding: 2rem; text-align: center; }
-        h1 { color: #667eea; margin-bottom: 1rem; }
+        h1 { color: var(--green-dark); margin-bottom: 1rem; }
         .contact-info { margin: 2rem 0; }
         .contact-info p { margin: 1rem 0; font-size: 1.1rem; }
-        .contact-info i { color: #667eea; margin-right: 0.5rem; }
+        .contact-info i { color: var(--green-dark); margin-right: 0.5rem; }
     </style>
 </head>
 <body>

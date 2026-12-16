@@ -3,8 +3,8 @@
     <div style="max-width: 1400px; margin: 0 auto; padding: 2rem;">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
             <div>
-                <h3 style="margin-bottom: 1rem; color: #667eea;"><i class="fas fa-film"></i> Video Merger Pro</h3>
-                <p style="color: #666; line-height: 1.6;">Merge videos without quality loss. Fast, secure, and completely free.</p>
+                <h3 style="margin-bottom: 1rem; color: var(--green-dark);"><i class="fas fa-film"></i> Video Merger Pro</h3>
+                <p style="color: var(--muted); line-height: 1.6;">Arrange your clips and create a smooth, high-quality MP4.</p>
             </div>
             <div>
                 <h4 style="margin-bottom: 1rem; color: #333;">Quick Links</h4>
@@ -31,8 +31,8 @@
                 </div>
             </div>
         </div>
-        <div style="text-align: center; padding-top: 2rem; border-top: 1px solid #e2e8f0; color: #999;">
-            <p>&copy; 2024 Video Merger Pro. All rights reserved. | Lossless Video Merging Technology</p>
+        <div style="text-align: center; padding-top: 2rem; border-top: 1px solid var(--line); color: var(--muted);">
+            <p>&copy; 2026 Video Merger Pro. High-quality video processing with FFmpeg.</p>
         </div>
     </div>
 </footer>

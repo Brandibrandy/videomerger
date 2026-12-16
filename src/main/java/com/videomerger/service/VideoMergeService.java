@@ -16,7 +16,6 @@ public class VideoMergeService {
     private static final ExecutorService executorService = Executors.newCachedThreadPool();
     private static final Map<String, MergeRequest> activeMerges = new ConcurrentHashMap<>();
     private static final Map<String, List<VideoFile>> sessionVideos = new ConcurrentHashMap<>();
-    private FormatConverterService converter = new FormatConverterService();
     
     public String addVideo(String sessionId, VideoFile video) {
         sessionVideos.computeIfAbsent(sessionId, k -> new ArrayList<>());
@@ -67,11 +66,15 @@ public class VideoMergeService {
         // Start merge in background
         executorService.submit(() -> {
             try {
-                performMergeWithConversion(mergeRequest, videos, callback);
+                performMerge(mergeRequest, videos, callback);
             } catch (Exception e) {
-                LOGGER.severe("Merge failed: " + e.getMessage());
+                LOGGER.severe(() -> "Merge failed: " + e.getMessage());
                 mergeRequest.setStatus("FAILED");
                 mergeRequest.setErrorMessage(e.getMessage());
+                mergeRequest.setEndTime(System.currentTimeMillis());
+                if (mergeRequest.getOutputFilePath() != null) {
+                    FileUtil.deleteFile(mergeRequest.getOutputFilePath());
+                }
                 if (callback != null) {
                     callback.onError(e.getMessage());
                 }
@@ -103,11 +106,15 @@ public class VideoMergeService {
         // Start merge in background with ordered videos
         executorService.submit(() -> {
             try {
-                performMergeWithConversion(mergeRequest, orderedVideos, callback);
+                performMerge(mergeRequest, orderedVideos, callback);
             } catch (Exception e) {
-                LOGGER.severe("Merge failed: " + e.getMessage());
+                LOGGER.severe(() -> "Merge failed: " + e.getMessage());
                 mergeRequest.setStatus("FAILED");
                 mergeRequest.setErrorMessage(e.getMessage());
+                mergeRequest.setEndTime(System.currentTimeMillis());
+                if (mergeRequest.getOutputFilePath() != null) {
+                    FileUtil.deleteFile(mergeRequest.getOutputFilePath());
+                }
                 if (callback != null) {
                     callback.onError(e.getMessage());
                 }
@@ -117,37 +124,9 @@ public class VideoMergeService {
         return mergeRequest.getMergeId();
     }
     
-    /**
-     * Perform merge with automatic format conversion for incompatible videos
-     * This method handles resolution, codec, and framerate mismatches
-     */
-    private void performMergeWithConversion(MergeRequest mergeRequest, List<VideoFile> videos, MergeCallback callback) 
+    private void performMerge(MergeRequest mergeRequest, List<VideoFile> videos, MergeCallback callback)
             throws Exception {
-        
-        // First, analyze and convert incompatible videos
-        List<String> convertedPaths = converter.prepareVideosForMerge(videos, new FormatConverterService.MergeCallback() {
-            @Override
-            public void onConversionNeeded(int videoCount) {
-                LOGGER.info("Conversion needed for " + videoCount + " videos");
-                if (callback != null) {
-                    callback.onProgress(-1); // Special value indicates conversion phase
-                }
-            }
-            
-            @Override
-            public void onConversionProgress(String fileName, int current, int total) {
-                LOGGER.info("Converting: " + fileName + " (" + current + "/" + total + ")");
-                if (callback != null) {
-                    callback.onProgress(0);
-                }
-            }
-            
-            @Override
-            public void onConversionComplete() {
-                LOGGER.info("All conversions complete");
-            }
-        });
-        
+
         String outputPath = FileUtil.getOutputDir() + "/" + 
                            mergeRequest.getMergeId() + "_" + 
                            sanitizeFileName(mergeRequest.getOutputFileName()) + ".mp4";
@@ -166,8 +145,7 @@ public class VideoMergeService {
             callback.onStart();
         }
         
-        // Perform the merge with converted paths
-        boolean success = FFmpegUtil.mergeVideos(convertedPaths, outputPath, new FFmpegUtil.ProgressCallback() {
+        boolean success = FFmpegUtil.mergeVideos(videos, outputPath, new FFmpegUtil.ProgressCallback() {
             @Override
             public void onProgress(String progress) {
                 int calculatedProgress = calculateProgress(progress, mergeRequest.getTotalDuration());
@@ -178,7 +156,7 @@ public class VideoMergeService {
             }
         });
         
-        if (success) {
+        if (success && new File(outputPath).isFile() && new File(outputPath).length() > 0) {
             long outputSize = FileUtil.getFileSize(outputPath);
             mergeRequest.setOutputSize(outputSize);
             mergeRequest.setStatus("COMPLETED");
@@ -191,18 +169,12 @@ public class VideoMergeService {
                 callback.onComplete(mergeRequest.getMergeId(), outputPath);
             }
         } else {
+            FileUtil.deleteFile(outputPath);
             mergeRequest.setStatus("FAILED");
-            mergeRequest.setErrorMessage("FFmpeg merge failed");
+            mergeRequest.setErrorMessage("FFmpeg could not create the merged MP4. Check that the input clips are playable and FFmpeg is installed.");
+            mergeRequest.setEndTime(System.currentTimeMillis());
             if (callback != null) {
-                callback.onError("FFmpeg merge failed");
-            }
-        }
-        
-        // Clean up converted files
-        for (String path : convertedPaths) {
-            if (path.contains("/converted_")) {
-                FileUtil.deleteFile(path);
-                LOGGER.info("Cleaned up converted file: " + path);
+                callback.onError(mergeRequest.getErrorMessage());
             }
         }
     }

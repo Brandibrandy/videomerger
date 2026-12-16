@@ -42,10 +42,11 @@ public class JsonUtil {
         sendJson(response, success);
     }
     
+    @SuppressWarnings("unused")
     private static class ErrorResponse {
-        private boolean success = false;
-        private int status;
-        private String message;
+        private final boolean success = false;
+        private final int status;
+        private final String message;
         
         ErrorResponse(int status, String message) {
             this.status = status;
@@ -53,13 +54,13 @@ public class JsonUtil {
         }
         
         public boolean isSuccess() { return success; }
-        public int getStatus() { return status; }
         public String getMessage() { return message; }
     }
     
+    @SuppressWarnings("unused")
     private static class SuccessResponse {
-        private boolean success;
-        private String message;
+        private final boolean success;
+        private final String message;
         private Object data;
         
         SuccessResponse(boolean success, String message) {

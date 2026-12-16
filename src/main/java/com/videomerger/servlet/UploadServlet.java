@@ -1,10 +1,12 @@
 package com.videomerger.servlet;
 
+import com.videomerger.model.SupportedFormat;
 import com.videomerger.model.VideoFile;
 import com.videomerger.service.FormatDetectorService;
 import com.videomerger.service.VideoMergeService;
 import com.videomerger.util.FileUtil;
 import com.videomerger.util.JsonUtil;
+import org.apache.commons.fileupload.FileUploadException;
 import org.apache.commons.fileupload.FileItem;
 import org.apache.commons.fileupload.disk.DiskFileItemFactory;
 import org.apache.commons.fileupload.servlet.ServletFileUpload;
@@ -24,8 +26,8 @@ import java.util.logging.Logger;
 @WebServlet("/api/upload/*")
 @MultipartConfig(
     fileSizeThreshold = 1024 * 1024 * 10,
-    maxFileSize = 1024 * 1024 * 1024,
-    maxRequestSize = 1024 * 1024 * 1024 * 5
+    maxFileSize = 1024L * 1024 * 1024 * 2,
+    maxRequestSize = 1024L * 1024 * 1024 * 5
 )
 public class UploadServlet extends HttpServlet {
     
@@ -83,8 +85,8 @@ public class UploadServlet extends HttpServlet {
             
             JsonUtil.sendError(response, 400, "No file received");
             
-        } catch (Exception e) {
-            LOGGER.severe("Upload error: " + e.getMessage());
+        } catch (FileUploadException | IOException e) {
+            LOGGER.log(java.util.logging.Level.SEVERE, "Upload error: {0}", e.getMessage());
             JsonUtil.sendError(response, 500, "Upload failed: " + e.getMessage());
         }
     }
@@ -168,7 +170,7 @@ public class UploadServlet extends HttpServlet {
         long fileLength = videoFile.length();
         String rangeHeader = request.getHeader("Range");
         
-        response.setContentType("video/mp4");
+        response.setContentType(SupportedFormat.fromExtension(targetVideo.getFormat()).getMimeType());
         response.setHeader("Accept-Ranges", "bytes");
         
         // Handle Range request for video seeking
@@ -198,7 +200,9 @@ public class UploadServlet extends HttpServlet {
             response.setHeader("Content-Range", "bytes " + start + "-" + end + "/" + fileLength);
             response.setContentLengthLong(contentLength);
             
-            LOGGER.info("Streaming video " + targetVideo.getOriginalFileName() + " bytes " + start + "-" + end + " of " + fileLength);
+            LOGGER.log(java.util.logging.Level.INFO,
+                    "Streaming video {0} bytes {1}-{2} of {3}",
+                    new Object[]{targetVideo.getOriginalFileName(), start, end, fileLength});
             
             try (RandomAccessFile raf = new RandomAccessFile(videoFile, "r");
                  OutputStream os = response.getOutputStream()) {
@@ -217,7 +221,8 @@ public class UploadServlet extends HttpServlet {
         } else {
             // Full file download (first request)
             response.setContentLengthLong(fileLength);
-            LOGGER.info("Streaming full video " + targetVideo.getOriginalFileName() + " (" + fileLength + " bytes)");
+            LOGGER.log(java.util.logging.Level.INFO, "Streaming full video {0} ({1} bytes)",
+                    new Object[]{targetVideo.getOriginalFileName(), fileLength});
             
             try (InputStream is = new FileInputStream(videoFile);
                  OutputStream os = response.getOutputStream()) {

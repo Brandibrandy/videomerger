@@ -16,6 +16,7 @@ public class VideoFile {
     private double duration;
     private double framerate;
     private String codec;
+    private boolean hasAudio;
     private long uploadTime;
     
     public VideoFile() {
@@ -70,6 +71,9 @@ public class VideoFile {
     
     public String getCodec() { return codec; }
     public void setCodec(String codec) { this.codec = codec; }
+
+    public boolean isHasAudio() { return hasAudio; }
+    public void setHasAudio(boolean hasAudio) { this.hasAudio = hasAudio; }
     
     public long getUploadTime() { return uploadTime; }
     public void setUploadTime(long uploadTime) { this.uploadTime = uploadTime; }

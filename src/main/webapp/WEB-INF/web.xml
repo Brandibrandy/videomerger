@@ -7,7 +7,7 @@
          metadata-complete="false">
     
     <display-name>Video Merger Application</display-name>
-    <description>Merge multiple videos into one without quality loss - Professional video merging tool</description>
+    <description>Preview, arrange, and combine video clips into a smooth high-quality MP4.</description>
     
     <welcome-file-list>
         <welcome-file>index.jsp</welcome-file>

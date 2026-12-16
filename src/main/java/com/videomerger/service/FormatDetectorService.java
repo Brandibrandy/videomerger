@@ -3,6 +3,7 @@ package com.videomerger.service;
 
 import com.videomerger.model.VideoFile;
 import com.videomerger.util.FFmpegUtil;
+import java.io.IOException;
 import java.util.Map;
 import java.util.logging.Logger;
 
@@ -18,6 +19,7 @@ public class FormatDetectorService {
             if (videoInfo.containsKey("duration")) {
                 video.setDuration((Double) videoInfo.get("duration"));
             }
+            video.setHasAudio(Boolean.TRUE.equals(videoInfo.get("hasAudio")));
             
             // Set width with validation
             if (videoInfo.containsKey("width")) {
@@ -25,7 +27,8 @@ public class FormatDetectorService {
                 if (width > 0 && width <= 7680) {
                     video.setWidth(width);
                 } else {
-                    LOGGER.warning("Invalid width detected: " + width + ", using default 1280");
+                    LOGGER.log(java.util.logging.Level.WARNING,
+                            "Invalid width detected: {0}, using default 1280", width);
                     video.setWidth(1280);
                 }
             } else {
@@ -38,7 +41,8 @@ public class FormatDetectorService {
                 if (height > 0 && height <= 4320) {
                     video.setHeight(height);
                 } else {
-                    LOGGER.warning("Invalid height detected: " + height + ", using default 720");
+                    LOGGER.log(java.util.logging.Level.WARNING,
+                            "Invalid height detected: {0}, using default 720", height);
                     video.setHeight(720);
                 }
             } else {
@@ -81,18 +85,20 @@ public class FormatDetectorService {
                 video.setCodec("h264");
             }
             
-            LOGGER.info("Analyzed video: " + video.getOriginalFileName() + 
-                       " - " + video.getWidth() + "x" + video.getHeight() + 
-                       ", " + video.getDuration() + "s, " + video.getFramerate() + "fps, " + video.getCodec());
+                LOGGER.log(java.util.logging.Level.INFO,
+                    "Analyzed video: {0} - {1}x{2}, {3}s, {4}fps, {5}",
+                    new Object[] {video.getOriginalFileName(), video.getWidth(), video.getHeight(),
+                        video.getDuration(), video.getFramerate(), video.getCodec()});
                        
-        } catch (Exception e) {
-            LOGGER.severe("Error analyzing video: " + e.getMessage());
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            LOGGER.log(java.util.logging.Level.SEVERE, "Error analyzing video: {0}", e.getMessage());
             // Set safe defaults on error
             video.setWidth(1280);
             video.setHeight(720);
             video.setFramerate(30.0);
             video.setCodec("h264");
             video.setDuration(0.0);
+            video.setHasAudio(false);
         }
     }
     
@@ -100,19 +106,25 @@ public class FormatDetectorService {
         boolean compatible = true;
         
         if (video1.getWidth() != video2.getWidth() || video1.getHeight() != video2.getHeight()) {
-            LOGGER.warning("Resolution mismatch: " + video1.getWidth() + "x" + video1.getHeight() + 
-                          " vs " + video2.getWidth() + "x" + video2.getHeight());
+            LOGGER.log(java.util.logging.Level.WARNING,
+                    "Resolution mismatch: {0}x{1} vs {2}x{3}",
+                    new Object[] {video1.getWidth(), video1.getHeight(),
+                        video2.getWidth(), video2.getHeight()});
             compatible = false;
         }
         
         if (Math.abs(video1.getFramerate() - video2.getFramerate()) > 0.1) {
-            LOGGER.warning("Framerate mismatch: " + video1.getFramerate() + " vs " + video2.getFramerate());
+            LOGGER.log(java.util.logging.Level.WARNING,
+                    "Framerate mismatch: {0} vs {1}",
+                    new Object[] {video1.getFramerate(), video2.getFramerate()});
             compatible = false;
         }
         
         if (video1.getCodec() != null && video2.getCodec() != null && 
             !video1.getCodec().equalsIgnoreCase(video2.getCodec())) {
-            LOGGER.warning("Codec mismatch: " + video1.getCodec() + " vs " + video2.getCodec());
+            LOGGER.log(java.util.logging.Level.WARNING,
+                    "Codec mismatch: {0} vs {1}",
+                    new Object[] {video1.getCodec(), video2.getCodec()});
             compatible = false;
         }
         

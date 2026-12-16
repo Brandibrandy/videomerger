@@ -9,10 +9,10 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         .error-container { max-width: 500px; margin: 0 auto; background: white; border-radius: 24px; padding: 2rem; text-align: center; }
-        h1 { color: #ef4444; margin-bottom: 1rem; }
-        .error-icon { font-size: 4rem; color: #ef4444; margin-bottom: 1rem; }
-        p { color: #4a5568; margin-bottom: 1rem; }
-        .back-link { color: #667eea; text-decoration: none; }
+        h1 { color: var(--danger); margin-bottom: 1rem; }
+        .error-icon { font-size: 4rem; color: var(--danger); margin-bottom: 1rem; }
+        p { color: var(--muted); margin-bottom: 1rem; }
+        .back-link { color: var(--green-dark); font-weight: 700; text-decoration: none; }
     </style>
 </head>
 <body>
